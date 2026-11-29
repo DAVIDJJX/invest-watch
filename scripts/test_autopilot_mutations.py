@@ -307,9 +307,15 @@ class TestAnchorFiles(Case):
         for rel, why in (("data/assets.json", "第一層"), ("scripts/net_policy.py", "第一層"), ("scripts/verify_ci.py", "第一層"),
                          ("docs/AUTOPILOT.md", "自動駕駛自己的檔"), ("scripts/test_autopilot_guard.py", "自動駕駛自己的檔"),
                          (".mcp.json", "一律不收的檔"), (".autopilot/runs/X1/a.txt", "一律不收的檔"),
-                         ("js/CLAUDE.md", "檔名是接收模式一律不收的"), ("scripts/mutations_feature/R2.json", "清單自己"),
-                         ("data/history/x.json", "data/")):
+                         ("js/CLAUDE.md", "檔名是接收模式一律不收的"), ("scripts/mutations_feature/R2.json", "清單自己")):
             self.anchor(rel, why, rel)
+
+    def test_data_files_are_not_anchors(self):
+        """data/ 的檔真的在、測試參數也對，擋下它的只有「排程會改它」這一條（原因字樣不用路徑裡就有的 data/，免得別的原因替它過關）。"""
+        t = self.tree()
+        t.write("data/history/x.json", '{"c": 10}\n')
+        t.put("R1", [entry(file="data/history/x.json", old='"c": 10', new='"c": 20')])
+        self.fails(t.load, "排程會改它")
 
     def test_each_list_is_read_from_the_config(self):
         """每一類用「只有那一類」的設定檔各測一次：檔案在、測試參數對，擋下它的只有那一類（拿掉那一類的檢查就會照收）。"""

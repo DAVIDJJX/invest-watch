@@ -785,6 +785,33 @@ git revert -m 1 <第二次合併的 commit> && git revert -m 1 3782bbe && git pu
 - 第一次合併（三個只讀的工具檔）：`git revert -m 1 3782bbe && git push`。沒有任何正式流程引用這三個檔，退回不影響抓取、排程與網站。
 - 標籤 `stopA0` 打在分支上第二次合併前的最後一個 commit（`git log --oneline stopA0 -1` 可查）。
 
+## 2026-11-29 · 停點 MUT1 功能類突變改放純資料清單（標籤 `stopMUT1`；一般模式，等 David 放行）
+
+接收段（雲端寫程式、筆電收包）與自動駕駛都寫不到 `scripts/mutations/`（第一層），新的功能類突變以前只能先放 `scripts/mutations_pending/`，驗收機不跑、要等下一個一般模式段手動併入（A1-4、A2a 都發生過），這段期間安全網有缺口。這一段讓功能類突變寫成純資料放在不在保護範圍的 `scripts/mutations_feature/<段>.json`，驗收機當天就跑。一般模式（要改第一層的 `autopilot_mutations.py` 與 `AGENTS.md`）。覆述審查代理第 1 輪升級兩件，Cowork 裁決 04（2026-11-29）：「跟 main 比」那一欄選乙、「倉庫根有 `.git` 才比 main」同意；第 2 輪批准。
+
+**改了什麼**
+
+- **讀法**（`scripts/mutations/autopilot_mutations.py` 末尾，載入時執行；驗收機四個檔一字未改）：
+  - 分支那一份（定義檔在 `<倉庫>/scripts/mutations/`）嚴格地讀 `scripts/mutations_feature/*.json`：最外層一串、每一筆剛好 `id`／`desc`／`file`／`old`／`new`／`tests` 六欄；編號 `F-<段>-NN`、段名等於檔名、不跟既有的重複；嚴格 JSON（不收 BOM、非 UTF-8、重複的鍵、NaN）；錨點檔不可以在第一層、自動駕駛自己的檔、驗收機的檔、接收模式一律不收的檔、清單自己、`data/`，寫法跟驗包第 6 條同一套、檔要在；測試參數只准 `scripts/test_*.py` 與「`-k` 名稱」；資料夾裡只准 `<段>.json`（只差大小寫的兩個檔名也不行）。任何一處不對整個載入失敗，不跳過。
+  - **只准新增**：倉庫根有 `.git`（資料夾或 worktree 的檔，不往上層找）時讀 `refs/remotes/origin/main` 上同一個資料夾（`rev-parse`／`ls-tree --full-tree`／`show --no-textconv`，git 的環境變數先拿掉、有逾時），main 上的每一筆分支上要有六欄都相等的一筆；讀不到 main 也是失敗。例外 `FEATURE_CHANGE_ALLOWED` 綁 main 上舊內容的雜湊（`feature_entry_sha256`），現在是空的。
+  - main 那一份（驗收機「跟 main 比」把 main 上的定義檔寫到倉庫外再載入）：從目前資料夾（＝checkout）讀 main 上的清單、讀不到當沒有、任何例外都不丟錯；那幾種情況分支那一份一定失敗（成對的測試）。「跟 main 比」那一欄因此兩邊都含功能類突變。
+- **示範**（`scripts/mutations_feature/MUT1.json`，新）：F-MUT1-01 分析頁頁尾的固定聲明少了「未經回測驗證」；F-MUT1-02 換匯助手的固定說明少了「未經實盤驗證」那一句。兩處現在都沒有突變、都有測試會抓。
+- **突變** Y01～Y53（讀法的每一條規則一個；錨點就在同一個檔裡，每個原文都含引號或換行）；`BASELINES` 加 `featuremut`。既有突變一個都沒改。
+- **測試**：`scripts/test_autopilot_mutations.py`（新，57 條）；`scripts/test_autopilot_receive.py` 新方法一條（驗包不擋 `scripts/mutations_feature/`、`scripts/mutations/` 照樣擋）；`scripts/test_autopilot_config.py` 的 `autopilot_files()`（取檔清單的函式，不是測試函式）多收新資料夾，公開檔的隱私掃描因此涵蓋它。既有的測試函式一條都沒改。
+- **說明**：`AGENTS.md` 第 5 點補「`scripts/mutations_feature/` 的突變同樣不得減少或被改，Codex 看到刪改標 P1。」；`receive-steps.md` 驗包那一步、`SKILL.md` 第 4 步、`docs/AUTOPILOT.md`「接收模式段的突變」、README 改成功能類突變寫進 `scripts/mutations_feature/<段>.json`，`scripts/mutations_pending/` 已停用。`docs/AUTOPILOT.md` 另外：「保護的版本」那一句過時的 P3-fix 改成 P3-fix2（版本本身不換：這一段沒有改守門與 hook 的行為）；待辦表兩列補句（「判定納入被刪改的既有測試與突變」補功能類突變 MUT1 起刪改就紅；「一般模式的信末那一行」補審查代理的模型是所有段合起來、MUT1 的信因此印出舊紀錄）、加七列（Cowork 裁決 04 的兩列；G8B、P3-fix2 合併紀錄交代下一個一般模式段寫進待辦的五件——只記、這一段不實作）。
+- **跟規格字面不同、經裁決同意的**：「倉庫根有 `.git` 才比 main」（規格 2.2 寫「載入時執行」）：突變的副本沒有 `.git`，副本裡只驗格式；真正判紅的兩處（跟 main 比的分支那一半、每一片突變）都在有 `.git` 的 checkout 裡載入。「一字不差」讀成以編號對、六欄解析後相等（空白、鍵的順序不算改）。
+
+**怎麼驗的**
+
+- 新測試 `scripts/test_autopilot_mutations.py` 57 條（全部離線；比 main 的幾條在暫存資料夾裡用真的 git、`git update-ref` 做出 `refs/remotes/origin/main`）：好的清單讀得進來、形狀跟突變清單一樣；格式錯逐項各一條（否定的每一條都斷言那一條的原因字樣）；一個壞檔整個失敗、不只回好的；錨點檔在每一類保護範圍與 `data/`（每一類另外用「只有那一類」的設定檔測）、驗包擋的路徑讀法一定擋；測試參數；刪一筆／一個檔／整個資料夾、改任何一欄都失敗，換順序、改寫法、新增照常；例外綁雜湊（對得上才准、main 換成新內容就失效）；main 用全名（同名的標籤蓋不過）、讀不到 main 失敗；副本只驗格式、放在別的倉庫裡也不往上找；worktree 照樣比；`GIT_DIR` 指到別的倉庫不受影響；main 那一份從目前資料夾讀、不往上找、任何例外都不丟錯，三種狀態各一對「main 那一份回空的、分支那一份丟錯」；真倉庫的對照；流程檔沒有 `working-directory`；在暫存倉庫上實跑 `verify_ci.py compare`：main 那一欄多 1、分支那一欄多 2、改了 main 上那一筆就整個丟錯；常數跟 hook、驗收機的那幾份釘住；倉庫裡的真清單真的讀到、真的比過、在隱私與擋字串的掃描裡（原文與解析後）；文件與 `AGENTS.md` 寫了。另外 `test_autopilot_receive.py` 一條：雲端的包只加 `scripts/mutations_feature/R1.json` 驗包接受。
+- 突變：本機 Y01～Y53 與 F-MUT1-01、02 共 55 個，分 4 片、每片先在副本裡跑基準（沒有 `--no-baseline`；新測試檔在沒有 `.git` 的副本裡 56 條全綠），**55 個全紅**。Y17（錨點檔在 `data/` 也收）第一次沒有紅：那一條測試的原因字樣用了「data/」，錨點檔的路徑本身就有，換成「錨點檔不存在」那一句也過得了——測試改成真的放那個檔、原因字樣用「排程會改它」，重跑紅。錨點 611 個都剛好出現一次（`run_mutations.py --check-anchors`）。
+- 沙盒演練（暫存資料夾裡真的倉庫，main＝這個分支的整棵樹；驗收機那一步是本機跑同一支 `verify_ci.py compare`，沒有系統層封鎖）：包只新增 `scripts/mutations_feature/DRILL.json` 一筆→驗包接受、分支突變數比 main 多 1、main 那一欄含 main 上 `MUT1.json` 的兩筆、跟突變有關的紅沒有，那一筆跑紅、排在驗收機的第 2 片；同一個包另外把 F-MUT1-01 的說明多一個句號→驗包照樣接受，「跟 main 比」交不出分支那一塊（判定「突變數變少」「錨點有 1 個問題」＝紅）、執行器一載入就失敗、載入真定義檔的那條測試錯；對照組（只換順序、改寫法）沒有紅。8 項全符合。
+- 全套：本機 1282 條全綠（Python 3.12、Chrome，有帶鹽；施工前 1224 條，多的 58 條是上面那兩處）。驗收機的數字見 PR 與合併紀錄。
+
+**怎麼退回**
+
+- 合併之後：主目錄 `git revert -m 1 <合併 commit> && git push --no-verify`（David 在主目錄的終端機下；`--no-verify` 是給 David 的），再主目錄 `git merge --ff-only origin/main`。`scripts/mutations_feature/` 裡的 JSON 留著無害（舊版不讀）——但退回之前先看那個資料夾裡有幾個檔：退回之後那些功能類突變安靜地不再被跑，驗收機也看不出來。之後要退回一個加過功能類突變的階段：主目錄 `git revert` 可以（推之前本機跑測試會紅，是預期的）；走分支退回會被讀法擋，要先在一般模式加綁內容的例外。
+
 ## 2026-11-10 · 停點 P3-fix2 一般模式也記得下「David 看過 diff」＋審查代理改用 Fable 5.2（標籤 `stopP3-fix2`；一般模式，2026-11-10 合併 008b7fb）
 
 **合併紀錄（2026-11-10）**
