@@ -251,6 +251,18 @@ class TestFormat(Case):
         self.bad(good.replace(b'"desc":', b'"desc": "x", "desc":'), "重複的鍵")
         self.bad(good.replace(b'"tests":', b'"x": NaN, "tests":'), "不收 NaN")
         self.bad(b"[{broken", "讀不懂")
+        # Python 預設的 json.dump（ensure_ascii=True）把中文寫成 \uXXXX：原文掃描比不到，讀法不收（驗收審查第 1 輪）
+        self.bad(json.dumps([entry()]).encode("ascii"), "不收 \\u 跳脫")
+        self.bad(good.replace(b'"tests":', b'"desc2": "\\u0041", "tests":'), "不收 \\u 跳脫")       # 連 ASCII 字也不准用 \u 寫
+
+    def test_short_escapes_and_control_characters_are_fine(self):
+        """不收 \\u 只針對「可以直接寫的字」：引號、反斜線、換行這些一般的跳脫照收；控制字元（JSON 規定一定要跳脫）用 \\u 寫照收；
+        字面上的反斜線後面接 u（寫成 \\\\u）不是跳脫。"""
+        t = self.tree()
+        e = entry(desc='把 "10" 改成 \\u20\t（假的）')
+        t.write(FEATURE + "/R1.json", json.dumps([e], ensure_ascii=False).encode("utf-8").replace(b"\\t", b"\\u0009"))
+        out, _info = t.load()
+        self.assertEqual(out[0][1], e["desc"])
 
     def test_one_bad_entry_fails_the_whole_load(self):
         """讀不懂不跳過：一個好檔＋一個壞檔，不是只回好的那幾筆。"""
@@ -307,8 +319,15 @@ class TestAnchorFiles(Case):
         for rel, why in (("data/assets.json", "第一層"), ("scripts/net_policy.py", "第一層"), ("scripts/verify_ci.py", "第一層"),
                          ("docs/AUTOPILOT.md", "自動駕駛自己的檔"), ("scripts/test_autopilot_guard.py", "自動駕駛自己的檔"),
                          (".mcp.json", "一律不收的檔"), (".autopilot/runs/X1/a.txt", "一律不收的檔"),
-                         ("js/CLAUDE.md", "檔名是接收模式一律不收的"), ("scripts/mutations_feature/R2.json", "清單自己")):
+                         ("js/CLAUDE.md", "檔名是接收模式一律不收的")):
             self.anchor(rel, why, rel)
+
+    def test_the_list_itself_is_not_an_anchor(self):
+        """清單裡的另一個檔真的在（而且自己是好的清單），擋下它的只有「清單自己」這一條。"""
+        t = self.tree()
+        t.put("R2", [entry(1, stage="R2")])
+        t.put("R1", [entry(file="scripts/mutations_feature/R2.json", old='"desc"', new='"desc_"')])
+        self.fails(t.load, "清單自己")
 
     def test_data_files_are_not_anchors(self):
         """data/ 的檔真的在、測試參數也對，擋下它的只有「排程會改它」這一條（原因字樣不用路徑裡就有的 data/，免得別的原因替它過關）。"""
@@ -338,7 +357,7 @@ class TestAnchorFiles(Case):
         t.put("R1", [entry(file="../outside.js")])
         self.fails(t.load, "空的、點")
         for rel, why in (("/js/app.js", "正斜線"), ("js\\app.js", "正斜線"), ("js/app.js:x", "正斜線"), ("js//app.js", "空的、點"),
-                         ("js/app.js.", "空的、點"), (".git/config", ".git 開頭"), ("JS~1/app.js", "短檔名")):
+                         ("js/app.js.", "空的、點"), (".git/config", ".git 開頭"), ("JS~1/app.js", "短檔名"), (10, "正斜線")):
             self.anchor(rel, why)
 
     def test_unreadable_config_fails(self):
@@ -755,7 +774,8 @@ class TestDocsSayIt(unittest.TestCase):
         guide = read("docs/AUTOPILOT.md")
         self.assertNotIn("先放 `scripts/mutations_pending/`", guide)
         for must in ("`scripts/mutations_pending/` 已停用", "只准新增", "main_sha256", "feature_entry_sha256", "data/", "照抄",
-                     "兩邊都含功能類突變", "只算 `scripts/mutations/`", "跟規格 2.2 的字面不同，經 Cowork 裁決 04 同意", "現在是 P3-fix2"):
+                     "兩邊都含功能類突變", "只算 `scripts/mutations/`", "跟規格 2.2 的字面不同，經 Cowork 裁決 04 同意", "現在是 P3-fix2",
+                     "ensure_ascii=False", "不要重排"):
             self.assertIn(must, guide, must)
         examples = re.findall(r"F-[A-Za-z0-9._-]+-\d+", guide)
         self.assertTrue(examples)

@@ -1733,10 +1733,19 @@ def _feature_no_constant(name):
     raise ValueError("不收 %s" % name)
 
 
+# JSON 字串裡的跳脫：\ 加一個字，或 \uXXXX。由左往右不重疊地找，「\\u0041」會先吃掉 \\（一個反斜線），後面的 u0041 是普通的字。
+_FEATURE_ESCAPE_RE = _re.compile(rb"\\(u([0-9a-fA-F]{4})|.)", _re.S)
+
+
 def feature_parse(data):
-    """bytes → 解析後的 JSON。嚴格：UTF-8、不收 BOM、不收重複的鍵、不收 NaN／Infinity。讀不懂丟 ValueError（UnicodeDecodeError 也是）。"""
+    """bytes → 解析後的 JSON。嚴格：UTF-8、不收 BOM、不收 \\u 跳脫（控制字元除外）、不收重複的鍵、不收 NaN／Infinity。
+    讀不懂丟 ValueError（UnicodeDecodeError 也是）。不收 \\u 跳脫是為了讓原文就等於內容：Python 的 json.dump 預設把中文寫成
+    \\uXXXX，那樣寫的名稱，公開檔的具名字串掃描、驗包與寄信前的掃描都只看原文、比不到（驗收審查第 1 輪）。"""
     if data.startswith(b"\xef\xbb\xbf"):
         raise ValueError("不收 BOM")
+    for m in _FEATURE_ESCAPE_RE.finditer(data):
+        if m.group(2) is not None and int(m.group(2), 16) >= 0x20:
+            raise ValueError("不收 \\u 跳脫（中文等直接寫；json.dump 要加 ensure_ascii=False）")
     text = data.decode("utf-8")
     return _json.loads(text, object_pairs_hook=_feature_pairs, parse_constant=_feature_no_constant)
 
@@ -2031,7 +2040,7 @@ MUTATIONS += [
      "        return load_feature_mutations(_os.path.dirname(_os.path.dirname(here)), [m[0] for m in MUTATIONS])\n    return feature_main_mutations()",
      "        return load_feature_mutations(_os.path.dirname(_os.path.dirname(here)), [m[0] for m in MUTATIONS])\n"
      "    return feature_main_mutations(_os.path.dirname(_os.path.dirname(here)))", FEATMUT),
-    ("Y48", "清單的說明用 \\u 跳脫寫進一個擋字串（原文掃描看不到）", "scripts/mutations_feature/MUT1.json",
+    ("Y48", "清單的說明用 \\u 跳脫寫進一個擋字串（原文掃描看不到；讀法不收 \\u 跳脫，整個載入失敗）", "scripts/mutations_feature/MUT1.json",
      '"desc": "換匯助手的固定說明少了「未經實盤驗證」那一句"',
      '"desc": "換匯助手的固定說明少了「未經實盤驗證」那一句（' + "".join("\\u%04x" % ord(c) for c in BANNED_WORDS[0]) + '）"', FEATSCAN),
     ("Y49", "測試參數不是一串文字也收", MF_,
@@ -2046,6 +2055,12 @@ MUTATIONS += [
     ("Y53", "main 上的清單資料夾裡有不是 <段>.json 的東西（別的檔、捷徑、資料夾）也收", MF_,
      "        if meta.split()[:2] not in ([\"100644\", \"blob\"], [\"100755\", \"blob\"]) or not FEATURE_FILE_RE.match(name):",
      "        if False:", FEATMUT),
+    # 驗收審查第 1 輪（必改 1、建議 3）
+    ("Y54", "收 \\u 跳脫（Python 預設的 json.dump 寫出來的中文，原文掃描比不到）", MF_,
+     "        if m.group(2) is not None and int(m.group(2), 16) >= 0x20:\n            raise ValueError(\"不收 \\\\u 跳脫",
+     "        if False:\n            raise ValueError(\"不收 \\\\u 跳脫", FEATMUT),
+    ("Y55", "錨點檔：.git 開頭與短檔名（~1）的路徑也收", MF_,
+     "        if _re.match(r\"^\\.git\", seg, _re.I) or _re.search(r\"~\\d+$\", seg):", "        if False:", FEATMUT),
 ]
 BASELINES += [("featuremut", FEATMUT)]
 
