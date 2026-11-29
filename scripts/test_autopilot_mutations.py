@@ -61,7 +61,14 @@ def load_defs(path=DEFS_PATH):
     return mod
 
 
-D = load_defs()
+# 倉庫裡的定義檔載入時就會讀功能類突變的清單；清單壞了它會丟錯。這裡先接住、記下原因，交給
+# TestTheRealListIsReadAndScanned.test_the_real_definitions_load 寫出來（不然整個測試檔在載入時就當掉，用檔名直接跑時一條都不算；
+# 突變 Y48 就是這種情況）。其他用到 D 的測試在那時會因為 D 是 None 而錯——清單壞了，本來就該整片紅。
+try:
+    D = load_defs()
+    D_LOAD_ERROR = None
+except Exception as _e:                                            # noqa: B902
+    D, D_LOAD_ERROR = None, _e
 
 
 def read(rel):
@@ -715,6 +722,10 @@ class TestTheRealListIsReadAndScanned(unittest.TestCase):
     def names(self):
         d = os.path.join(ROOT, *FEATURE.split("/"))
         return sorted(os.listdir(d)) if os.path.isdir(d) else []
+
+    def test_the_real_definitions_load(self):
+        """倉庫裡的定義檔（含功能類突變的清單）載入得了；載不了就把原因寫出來（例如清單用了 \\u 跳脫、改了 main 上已有的一筆）。"""
+        self.assertIsNone(D_LOAD_ERROR, "定義檔載入失敗：%s" % D_LOAD_ERROR)
 
     def test_every_entry_in_the_folder_is_loaded_at_the_end(self):
         ids = []

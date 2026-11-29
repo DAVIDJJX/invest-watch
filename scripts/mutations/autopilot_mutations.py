@@ -2040,6 +2040,8 @@ MUTATIONS += [
      "        return load_feature_mutations(_os.path.dirname(_os.path.dirname(here)), [m[0] for m in MUTATIONS])\n    return feature_main_mutations()",
      "        return load_feature_mutations(_os.path.dirname(_os.path.dirname(here)), [m[0] for m in MUTATIONS])\n"
      "    return feature_main_mutations(_os.path.dirname(_os.path.dirname(here)))", FEATMUT),
+    # Y48：讀法不收 \u 跳脫之後，這個突變在「載入定義檔」那一步就失敗（驗收機的執行器與「跟 main 比」也是）。殺它的是
+    # test_the_real_definitions_load（測試檔先接住載入的錯、由那一條寫出來；驗收機 0d6102d 那一次測試檔在載入時就當掉、一條都沒算到）
     ("Y48", "清單的說明用 \\u 跳脫寫進一個擋字串（原文掃描看不到；讀法不收 \\u 跳脫，整個載入失敗）", "scripts/mutations_feature/MUT1.json",
      '"desc": "換匯助手的固定說明少了「未經實盤驗證」那一句"',
      '"desc": "換匯助手的固定說明少了「未經實盤驗證」那一句（' + "".join("\\u%04x" % ord(c) for c in BANNED_WORDS[0]) + '）"', FEATSCAN),
