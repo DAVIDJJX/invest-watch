@@ -1,0 +1,18 @@
+[
+ {
+  "id": "F-MUT1-01",
+  "desc": "分析頁頁尾的固定聲明少了「未經回測驗證」",
+  "file": "analysis.html",
+  "old": "<span>以上為量化整理，未經回測驗證，不構成投資建議。</span>",
+  "new": "<span>以上為量化整理，不構成投資建議。</span>",
+  "tests": ["scripts/test_analysis_page_js.py", "-k", "test_analysis_page_loads_the_scripts_and_has_the_fixed_footer"]
+ },
+ {
+  "id": "F-MUT1-02",
+  "desc": "換匯助手的固定說明少了「未經實盤驗證」那一句",
+  "file": "scripts/analyze.py",
+  "old": "FX_BANK_NOTE, FX_CNY_NOTE, FX_FOOT_NOTE]",
+  "new": "FX_BANK_NOTE, FX_CNY_NOTE]",
+  "tests": ["scripts/test_analyze.py", "-k", "test_fx_json_carries_the_fixed_notes_and_no_personal_fields"]
+ }
+]

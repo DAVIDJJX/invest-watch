@@ -9,7 +9,7 @@ David 第一行手打「接收：<階段>」、下面貼那一段的規格（Cow
 ## 一輪的順序
 
 1. **等包**：`iw_notify.py wait-inbox --stage <階段>`，用背景執行跑（完成會通知你）。逾時（預設 240 分鐘）就再跑一次同一個指令；它會寫 status.json。
-2. **驗包**：`iw_notify.py receive --check .autopilot/runs/<階段>/inbox/<NN>`。八條全部由程式判定。不過＝程式寫 `rejected.md`、寫 status.json、寄一封小事的短信、這個號碼算用掉；你**不寄信、不停**，回到第 1 步（修正由雲端做成下一個號碼的包）。
+2. **驗包**：`iw_notify.py receive --check .autopilot/runs/<階段>/inbox/<NN>`。八條全部由程式判定。不過＝程式寫 `rejected.md`、寫 status.json、寄一封小事的短信、這個號碼算用掉；你**不寄信、不停**，回到第 1 步（修正由雲端做成下一個號碼的包）。包裡可以有 `scripts/mutations_feature/<段>.json`（雲端寫的功能類突變，純資料；驗包不擋，驗收機當天就跑）。
 3. **套包**：`iw_notify.py receive --apply .autopilot/runs/<階段>/inbox/<NN>`。只套剛驗過、雜湊沒變的那一包；第一包會自己建 worktree `.claude/worktrees/stop<階段>`（分支 `feat/stop<階段>`）。
 4. **本機全套**：在那個 worktree 裡先 `git log -1 --format="commit %H" > <主目錄>/.autopilot/runs/<階段>/tests.txt`，再跑 SKILL.md 寫死的全套指令、輸出接 `>> <主目錄>/.autopilot/runs/<階段>/tests.txt`（兩處都是主目錄的完整路徑）。
 5. **跑完的檢查**：`iw_notify.py receive --tested --stage <階段>`。程式核對 tests.txt 的第一行與全綠，並檢查主目錄生效中的保護檔與推送前的檢查沒被動過（雲端寫的測試在筆電上執行）；動到了就暫停、寄「要你決定」。過了才准推。tests.txt 只防「忘了重跑」，測試的證據以驗收機為準。

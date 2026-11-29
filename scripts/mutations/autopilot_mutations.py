@@ -7,6 +7,9 @@ autopilot_mutations.py — 自動駕駛保護的突變對照清單（定義；�
 
 來源：P1 的 M01～M108（2026-10-01～02）、P1-1 的 N01～N38（2026-10-03），原本放在本機的 .autopilot/runs/ 裡；
 停點 P2 搬進倉庫並加上 Q 系列（驗收機、外部審查、關卡、免外部審查、retries）。
+
+停點 MUT1 起，功能類突變另外寫成純資料放在 scripts/mutations_feature/<段>.json（接收模式的包與自動駕駛都寫得到那裡），
+這個檔的最後面在載入時把它們讀進來、接在 MUTATIONS 後面；讀法嚴格，main 上已有的只准新增、不准改刪（見檔尾）。
 """
 
 GUARD = ["scripts/test_autopilot_guard.py"]
@@ -1559,3 +1562,493 @@ BASELINES = [("guard", GUARD), ("shell", SHELL), ("config", CONFIG), ("prepush",
              ("receive", RECEIVE), ("backfill", BACKFILL), ("year", YEAR), ("theme", THEME), ("dashboard", DASH),
              ("aspects", ASPECTS), ("plain", PLAIN), ("analyze", ANALYZE),
              ("goldest", GEST), ("freshness", FRESH), ("analysispage", APAGE)]
+
+
+# ================================================================================================
+# 停點 MUT1：功能類突變的純資料清單（scripts/mutations_feature/<段>.json）
+#
+# 接收模式的包不收 scripts/mutations/（第一層），自動駕駛也寫不到它，所以功能類突變以前只能先放 mutations_pending/、驗收機不跑，
+# 等下一個一般模式段手動併進來。MUT1 起寫成純資料（JSON）放在不在保護範圍的 scripts/mutations_feature/，這裡在載入時讀進來、
+# 接在 MUTATIONS 後面，驗收機當天就跑得到。只能是資料、不能是程式：這個檔是在驗收機的程序裡載入的，放程式碼等於讓包裡的程式改判定。
+#
+# 兩種讀法（說明見 docs/AUTOPILOT.md「接收模式段的突變」；Cowork 裁決 04，2026-11-29）：
+#   分支那一份（這個檔就在 <倉庫>/scripts/mutations/ 底下）：嚴格。任何一筆讀不懂、資料夾裡有不是 <段>.json 的東西、錨點打在保護範圍、
+#     main 上已有的一筆被刪或被改，整個載入失敗（驗收機紅），不跳過。倉庫根有 .git 才跟 main 比（突變的副本沒有 .git，只驗格式）。
+#   main 那一份（驗收機「跟 main 比」把 main 上的這個檔寫到結果資料夾再載入）：從目前資料夾（＝checkout）的 git 讀 main 上的清單，
+#     讓「跟 main 比」兩邊都含功能類突變；讀不到就當沒有、不丟錯——那幾種情況分支那一份一定載入失敗（有測試成對釘住）。
+# ================================================================================================
+import fnmatch as _fnmatch
+import hashlib as _hashlib
+import json as _json
+import os as _os
+import re as _re
+import subprocess as _subprocess
+
+FEATURE_DIR = "scripts/mutations_feature"
+# main 一律寫全名：短名 origin/main 會被同名的標籤或分支蓋過（同 scripts/verify_ci.py 的 MAIN_REF；有測試釘住兩邊一樣）
+FEATURE_MAIN_REF = "refs/remotes/origin/main"
+FEATURE_KEYS = ("id", "desc", "file", "old", "new", "tests")
+# 段名的寫法同 .claude/hooks/iw_common.stage_ok（有測試釘住）；檔名 <段>.json；編號 F-<段>-NN（NN 兩位數），<段> 要等於檔名
+_FEATURE_STAGE = r"[A-Za-z0-9][A-Za-z0-9._-]{0,31}"
+FEATURE_STAGE_RE = _re.compile(r"^" + _FEATURE_STAGE + r"$")
+FEATURE_FILE_RE = _re.compile(r"^(" + _FEATURE_STAGE + r")\.json$")
+FEATURE_ID_RE = _re.compile(r"^F-(" + _FEATURE_STAGE + r")-(\d{2})$")
+FEATURE_TEST_FILE_RE = _re.compile(r"^scripts/test_[A-Za-z0-9_]+\.py$")
+FEATURE_TEST_NAME_RE = _re.compile(r"^[A-Za-z0-9_]+$")
+# 錨點檔另外不收的：清單自己；data/（排程每 30 分鐘改它，錨點會漂掉，而既有的一筆又不准改——那一段之後每一段都紅）
+FEATURE_ANCHOR_NEVER = (FEATURE_DIR + "/**", "data/**")
+# main 上已有的功能類突變只准新增、不准改刪。真的要改（或拿掉）某一筆，只能在一般模式在這裡寫明（這個檔是第一層）：
+#     "F-<段>-NN": {"main_sha256": feature_entry_sha256(main 上那一筆的舊內容), "why": "理由"}
+# 只有 main 上那一筆的雜湊還等於這個值時才准（改與拿掉都算）；那次修改合併之後 main 換成新內容，這一條就自動失效。
+FEATURE_CHANGE_ALLOWED = {}
+# 會改變 git 找哪個倉庫、讀哪份設定的環境變數，下 git 之前拿掉（同 .claude/hooks/iw_common.SAFE_GIT_ENV_DROP；有測試釘住）
+_FEATURE_GIT_ENV_DROP = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_NAMESPACE",
+                         "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_CONFIG", "GIT_CONFIG_GLOBAL",
+                         "GIT_CONFIG_SYSTEM", "GIT_CONFIG_COUNT", "GIT_EXEC_PATH", "GIT_PREFIX")
+
+
+class FeatureMutationError(Exception):
+    """功能類突變的清單讀不懂、錨點打在保護範圍、或改刪了 main 上已有的：整個載入失敗（驗收機紅）。"""
+
+
+def _feature_glob(rel, patterns):
+    """同 .claude/hooks/iw_common.glob_match 與 scripts/verify_ci.glob_match（不分大小寫；* 與結尾的 /**；有測試釘住三份一樣）。"""
+    rel = rel.lower()
+    for pat in patterns:
+        pat = pat.lower()
+        if pat.endswith("/**"):
+            base = pat[:-3]
+            if rel == base or rel.startswith(base + "/"):
+                return True
+        elif _fnmatch.fnmatchcase(rel, pat):
+            return True
+    return False
+
+
+def feature_config(root):
+    """保護清單從倉庫的 .claude/autopilot/config.json 讀（不另寫一份）。讀不到、讀不懂、缺欄位＝丟錯。"""
+    path = _os.path.join(root, ".claude", "autopilot", "config.json")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            cfg = _json.load(fh)
+        for lst in (cfg["tier1"]["paths"], cfg["selfFiles"]["paths"], cfg["verify"]["files"], cfg["verify"]["protected"],
+                    cfg["receive"]["neverPaths"], cfg["receive"]["neverNames"]):
+            if not isinstance(lst, list) or not all(isinstance(x, str) for x in lst):
+                raise TypeError("清單不是一串文字")
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        raise FeatureMutationError("讀不到保護清單（.claude/autopilot/config.json：%s）：沒辦法檢查錨點檔" % e.__class__.__name__)
+    return cfg
+
+
+def feature_anchor_problem(rel, cfg):
+    """錨點檔能不能用；可以回 None、不行回一句原因。只能是接收模式的包改得到、排程不會改的檔：寫法與保護範圍跟驗包第 6 條
+    （.claude/hooks/iw_receive.path_problem）同一套（有測試釘住：那邊擋的這裡一定擋），再加上 FEATURE_ANCHOR_NEVER。"""
+    if not isinstance(rel, str) or not rel or rel.startswith("/") or "\\" in rel or ":" in rel:
+        return "錨點檔要是相對於倉庫、用正斜線的路徑"
+    for seg in rel.split("/"):
+        if seg in ("", ".", "..") or seg != seg.rstrip(". ") or any(ord(ch) < 32 for ch in seg):
+            return "錨點檔的路徑有空的、點、或結尾是點或空白的一段"
+        if _re.match(r"^\.git", seg, _re.I) or _re.search(r"~\d+$", seg):
+            return "錨點檔的路徑有 .git 開頭或短檔名（~1）寫法的一段"
+    if _feature_glob(rel, cfg["tier1"]["paths"]):
+        return "錨點檔在第一層"
+    if _feature_glob(rel, cfg["selfFiles"]["paths"]):
+        return "錨點檔是自動駕駛自己的檔"
+    if _feature_glob(rel, cfg["verify"]["files"]):
+        return "錨點檔是驗收機的檔"
+    if _feature_glob(rel, cfg["verify"]["protected"]):
+        return "錨點檔在驗收機保護的範圍"
+    if _feature_glob(rel, cfg["receive"]["neverPaths"]):
+        return "錨點檔是接收模式一律不收的檔"
+    if rel.split("/")[-1].lower() in [n.lower() for n in cfg["receive"]["neverNames"]]:
+        return "錨點檔的檔名是接收模式一律不收的"
+    if _feature_glob(rel, [FEATURE_ANCHOR_NEVER[0]]):
+        return "錨點檔不可以是功能類突變的清單自己"
+    if _feature_glob(rel, [FEATURE_ANCHOR_NEVER[1]]):
+        return "錨點檔不可以在 data/（排程會改它）"
+    return None
+
+
+def _feature_tests_problem(tests, root):
+    """測試參數：每一個要嘛是 scripts/test_<英數底線>.py（檔案要在），要嘛是 -k 後面接一個名稱（英數底線）。其他一律不收。"""
+    if not isinstance(tests, list) or not all(isinstance(t, str) for t in tests):
+        return "tests 要是一串文字"
+    i = 0
+    while i < len(tests):
+        t = tests[i]
+        if t == "-k":
+            if i + 1 >= len(tests) or not FEATURE_TEST_NAME_RE.match(tests[i + 1]):
+                return "-k 後面要接一個測試名稱（英數字與底線）"
+            i += 2
+            continue
+        if not FEATURE_TEST_FILE_RE.match(t):
+            return "測試參數只准 scripts/test_*.py 與「-k 名稱」（%s）" % t[:60]
+        if not _os.path.isfile(_os.path.join(root, *t.split("/"))):
+            return "測試檔不存在（%s）" % t
+        i += 1
+    return None
+
+
+def _feature_entry(e, stage, root, cfg):
+    """一筆 → ((編號, 說明, 檔案, 原文, 改成, [測試參數…]), None)；不行回 (None, 原因)。"""
+    if not isinstance(e, dict) or sorted(e) != sorted(FEATURE_KEYS):
+        return None, "每一筆要剛好有 %s 這六個欄位" % "、".join(FEATURE_KEYS)
+    mid, desc, rel, old, new = e["id"], e["desc"], e["file"], e["old"], e["new"]
+    m = FEATURE_ID_RE.match(mid) if isinstance(mid, str) else None
+    if not m:
+        return None, "編號要寫成 F-<段>-NN（NN 是兩位數）"
+    if m.group(1) != stage:
+        return None, "編號 %s 的段名跟檔名（%s.json）不一樣" % (mid, stage)
+    if not isinstance(desc, str) or not desc.strip():
+        return None, "%s：說明要是不空白的文字" % mid
+    why = feature_anchor_problem(rel, cfg)
+    if why:
+        return None, "%s：%s（%s）" % (mid, why, rel if isinstance(rel, str) else "?")
+    path = _os.path.join(root, *rel.split("/"))
+    if _os.path.islink(path) or not _os.path.isfile(path):
+        return None, "%s：錨點檔不存在（%s）" % (mid, rel)
+    one = isinstance(old, str) and isinstance(new, str)
+    many = (isinstance(old, list) and isinstance(new, list) and len(old) == len(new) > 0
+            and all(isinstance(x, str) for x in old + new))
+    if not (one or many):
+        return None, "%s：原文與改成要都是一段文字，或都是一樣長的一串文字" % mid
+    why = _feature_tests_problem(e["tests"], root)
+    if why:
+        return None, "%s：%s" % (mid, why)
+    if many:
+        old, new = tuple(old), tuple(new)
+    return (mid, desc, rel, old, new, list(e["tests"])), None
+
+
+def _feature_pairs(items):
+    out = {}
+    for k, v in items:
+        if k in out:
+            raise ValueError("重複的鍵「%s」" % k)
+        out[k] = v
+    return out
+
+
+def _feature_no_constant(name):
+    raise ValueError("不收 %s" % name)
+
+
+def feature_parse(data):
+    """bytes → 解析後的 JSON。嚴格：UTF-8、不收 BOM、不收重複的鍵、不收 NaN／Infinity。讀不懂丟 ValueError（UnicodeDecodeError 也是）。"""
+    if data.startswith(b"\xef\xbb\xbf"):
+        raise ValueError("不收 BOM")
+    text = data.decode("utf-8")
+    return _json.loads(text, object_pairs_hook=_feature_pairs, parse_constant=_feature_no_constant)
+
+
+def feature_name_problems(names):
+    """資料夾裡的檔名只差大小寫＝不行（Windows 放不下兩個，合併之後筆電那一份會一直少一個）。回傳原因的清單。"""
+    seen, out = {}, []
+    for n in names:
+        k = n.lower()
+        if k in seen:
+            out.append("%s 與 %s 的檔名只差大小寫" % (seen[k], n))
+        else:
+            seen[k] = n
+    return out
+
+
+def feature_entry_sha256(e):
+    """一筆的內容雜湊（例外清單用）：排序鍵、緊湊寫法、UTF-8 的 JSON 的 SHA-256。"""
+    text = _json.dumps(e, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return _hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _feature_is_repo_root(root):
+    """root 自己是不是 git 倉庫的根：.git 是資料夾（一般的倉庫）或檔（worktree）都算。不往上層找（Cowork 裁決 04）。"""
+    return _os.path.exists(_os.path.join(root, ".git"))
+
+
+def _feature_git(root, args):
+    """在 root 下 git、回 (結束碼, 輸出的位元組)。拿掉會改指向的環境變數、不准臨時去遠端抓物件、有逾時；叫不起來回 (1, b"")。"""
+    env = dict((k, v) for k, v in _os.environ.items()
+               if k not in _FEATURE_GIT_ENV_DROP and not k.startswith("GIT_CONFIG_KEY_") and not k.startswith("GIT_CONFIG_VALUE_"))
+    env["GIT_NO_LAZY_FETCH"] = "1"
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    try:
+        p = _subprocess.run(["git"] + list(args), cwd=root, stdout=_subprocess.PIPE, stderr=_subprocess.PIPE, env=env, timeout=60)
+    except (OSError, _subprocess.SubprocessError):
+        return 1, b""
+    return p.returncode, p.stdout
+
+
+def feature_main_entries(root, main_ref=None):
+    """main 上同一個資料夾裡的每一筆：{編號: 那一筆的內容}（依檔名、檔裡的順序）。讀不到 main、或 main 上的清單讀不懂＝丟錯。"""
+    ref = main_ref or FEATURE_MAIN_REF
+    rc, _out = _feature_git(root, ["rev-parse", "-q", "--verify", ref + "^{commit}"])
+    if rc != 0:
+        raise FeatureMutationError("讀不到 main（%s）：沒辦法確認 main 上已有的功能類突變有沒有被刪改" % ref)
+    rc, out = _feature_git(root, ["ls-tree", "-z", "--full-tree", ref, "--", FEATURE_DIR + "/"])
+    if rc != 0:
+        raise FeatureMutationError("讀不到 main 上的 %s" % FEATURE_DIR)
+    try:
+        recs = [r for r in out.decode("utf-8").split("\0") if r]
+    except UnicodeDecodeError:
+        raise FeatureMutationError("main 上的 %s 的檔名讀不懂" % FEATURE_DIR)
+    names, entries = [], {}
+    for rec in recs:
+        meta, _tab, path = rec.partition("\t")
+        name = path.rsplit("/", 1)[-1]
+        if meta.split()[:2] not in (["100644", "blob"], ["100755", "blob"]) or not FEATURE_FILE_RE.match(name):
+            raise FeatureMutationError("main 上的 %s 裡有不是 <段>.json 的東西（%s）" % (FEATURE_DIR, name))
+        names.append(name)
+        rc, blob = _feature_git(root, ["show", "--no-textconv", "%s:%s" % (ref, path)])
+        try:
+            data = feature_parse(blob) if rc == 0 else None
+        except ValueError:
+            data = None
+        if not isinstance(data, list) or not all(isinstance(x, dict) and isinstance(x.get("id"), str) for x in data):
+            raise FeatureMutationError("main 上的 %s 讀不懂" % path)
+        for x in data:
+            entries[x["id"]] = x
+    bad = feature_name_problems(names)
+    if bad:
+        raise FeatureMutationError("main 上的 %s：%s" % (FEATURE_DIR, "；".join(bad)))
+    return entries
+
+
+def feature_compare(branch, main, allowed=None):
+    """main 上的每一筆（以編號為準），分支上要有六個欄位的值都相等的一筆（解析後相等：空白、鍵的順序不算改）。回傳問題的清單。"""
+    allowed = FEATURE_CHANGE_ALLOWED if allowed is None else allowed
+    problems = []
+    for mid in sorted(main):
+        ok = allowed.get(mid)
+        if isinstance(ok, dict) and ok.get("main_sha256") == feature_entry_sha256(main[mid]):
+            continue
+        cur = branch.get(mid)
+        if cur is None:
+            problems.append("main 上已有的 %s 在這裡不見了（功能類突變只准新增）" % mid)
+        elif cur != main[mid]:
+            problems.append("main 上已有的 %s 被改了（功能類突變只准新增）" % mid)
+    return problems
+
+
+def load_feature_mutations(root, base_ids, cfg=None, main_ref=None, allowed=None):
+    """分支那一份：讀 <root>/scripts/mutations_feature/*.json（嚴格）。回傳 (突變清單, 說明)；任何一處不對都丟 FeatureMutationError。
+    <root>/.git 在才跟 main 比；突變的副本沒有 .git，只驗格式、不往上層找倉庫（Cowork 裁決 04 第 2 件）。"""
+    ref = main_ref or FEATURE_MAIN_REF
+    folder = _os.path.join(root, *FEATURE_DIR.split("/"))
+    names = []
+    if _os.path.lexists(folder):
+        if _os.path.islink(folder) or not _os.path.isdir(folder):
+            raise FeatureMutationError("%s 要是一個資料夾" % FEATURE_DIR)
+        names = sorted(_os.listdir(folder))
+    if names and cfg is None:
+        cfg = feature_config(root)
+    problems, out, raw, seen = list(feature_name_problems(names)), [], {}, set(base_ids)
+    for name in names:
+        path = _os.path.join(folder, name)
+        m = FEATURE_FILE_RE.match(name)
+        if not m or _os.path.islink(path) or not _os.path.isfile(path):
+            problems.append("%s/%s：這個資料夾只准放 <段>.json（純資料）" % (FEATURE_DIR, name))
+            continue
+        try:
+            with open(path, "rb") as fh:
+                data = feature_parse(fh.read())
+        except OSError as e:
+            problems.append("%s：讀不到（%s）" % (name, e.__class__.__name__))
+            continue
+        except ValueError as e:
+            problems.append("%s：讀不懂（%s）" % (name, str(e)[:80]))
+            continue
+        if not isinstance(data, list) or not data:
+            problems.append("%s：最外層要是一串、至少一筆" % name)
+            continue
+        for i, e in enumerate(data):
+            if isinstance(e, dict) and isinstance(e.get("id"), str):
+                raw[e["id"]] = e
+            rec, why = _feature_entry(e, m.group(1), root, cfg)
+            if why:
+                problems.append("%s 第 %d 筆：%s" % (name, i + 1, why))
+                continue
+            if rec[0] in seen:
+                problems.append("%s 第 %d 筆：編號 %s 重複" % (name, i + 1, rec[0]))
+                continue
+            seen.add(rec[0])
+            out.append(rec)
+    info = {"files": names, "count": len(out)}
+    if _feature_is_repo_root(root):
+        main = feature_main_entries(root, ref)
+        problems += feature_compare(raw, main, allowed)
+        info["main"] = "跟 main 比過（%s，main 上 %d 筆）" % (ref, len(main))
+    else:
+        info["main"] = "沒有比（倉庫根沒有 .git，例如突變的副本）：只驗格式"
+    if problems:
+        raise FeatureMutationError("功能類突變的清單（%s）整個不載入：%s" % (FEATURE_DIR, "；".join(problems)))
+    return out, info
+
+
+def feature_main_mutations(cwd=None, main_ref=None):
+    """main 那一份（驗收機「跟 main 比」把 main 上的這個檔寫到結果資料夾再載入）：從目前資料夾的 git 讀 main 上的清單，
+    讓「跟 main 比」兩邊都含功能類突變（Cowork 裁決 04 第 1 件，乙）。不丟錯、任何例外都一樣：讀不到就當沒有——這一份是 main 上
+    放行過的程式，丟錯會讓之後每一次驗收都紅；那幾種情況分支那一份一定載入失敗（有測試成對釘住）。目前資料夾的根沒有 .git 就直接
+    回空的，不讓 git 往上層找。"""
+    try:
+        cwd = cwd or _os.getcwd()
+        ref = main_ref or FEATURE_MAIN_REF
+        if not _feature_is_repo_root(cwd):
+            return [], {"files": [], "count": 0, "main": "main 那一份：目前資料夾的根沒有 .git，當沒有"}
+        entries = feature_main_entries(cwd, ref)
+        out = []
+        for e in entries.values():
+            old, new = e["old"], e["new"]
+            if isinstance(old, list):
+                old, new = tuple(old), tuple(new)
+            out.append((e["id"], e["desc"], e["file"], old, new, list(e["tests"])))
+    except Exception as e:                                         # noqa: B902
+        return [], {"files": [], "count": 0, "main": "main 那一份：讀不到 main 上的清單（%s），當沒有" % e.__class__.__name__}
+    return out, {"files": [], "count": len(out), "main": "main 那一份：從目前資料夾讀 %s 上的清單，%d 筆" % (ref, len(out))}
+
+
+def _features_here():
+    """這個檔就在 <倉庫>/scripts/mutations/ 底下＝分支那一份（嚴格）；不是＝main 那一份（從目前資料夾讀 main 上的清單）。"""
+    here = _os.path.dirname(_os.path.abspath(__file__))
+    if _os.path.basename(here) == "mutations" and _os.path.basename(_os.path.dirname(here)) == "scripts":
+        return load_feature_mutations(_os.path.dirname(_os.path.dirname(here)), [m[0] for m in MUTATIONS])
+    return feature_main_mutations()
+
+
+# ---- 停點 MUT1（Y 系列）：上面讀法的每一條規則一組「改壞→紅」。錨點就在這個檔裡，所以每個原文都含引號或換行——這裡的字面寫法
+# （\"、\n）跟原文不一樣，原文在檔裡才剛好出現一次（run_mutations.py --check-anchors 會核）。測試在 scripts/test_autopilot_mutations.py。
+MF_ = "scripts/mutations/autopilot_mutations.py"
+FEATMUT = ["scripts/test_autopilot_mutations.py"]
+FEATSCAN = FEATMUT + ["-k", "TestTheRealListIsReadAndScanned"]
+FEATDOCS = FEATMUT + ["-k", "TestDocsSayIt"]
+MUTATIONS += [
+    ("Y01", "讀法：讀不懂就略過（有問題的那幾筆丟掉、其餘照收）", MF_,
+     "    if problems:\n        raise FeatureMutationError(\"功能類突變的清單（", "    if False:\n        raise FeatureMutationError(\"功能類突變的清單（", FEATMUT),
+    ("Y02", "錨點檔：在第一層也收", MF_, "    if _feature_glob(rel, cfg[\"tier1\"][\"paths\"]):", "    if False:", FEATMUT),
+    ("Y03", "資料夾裡不是 <段>.json 的東西（.py、README、子資料夾）不管", MF_,
+     "        if not m or _os.path.islink(path) or not _os.path.isfile(path):\n            problems.append(\"%s/%s：這個資料夾只准放",
+     "        if False:\n            problems.append(\"%s/%s：這個資料夾只准放", FEATMUT),
+    ("Y04", "只准新增：main 上有的被刪了不管", MF_,
+     "        if cur is None:\n            problems.append(\"main 上已有的 %s 在這裡不見了",
+     "        if False:\n            problems.append(\"main 上已有的 %s 在這裡不見了", FEATMUT),
+    ("Y05", "只准新增：main 上有的被改了不管", MF_,
+     "        elif cur != main[mid]:\n            problems.append(", "        elif False:\n            problems.append(", FEATMUT),
+    ("Y06", "比 main 用短名 origin/main（會被同名的標籤蓋過）", MF_,
+     "FEATURE_MAIN_REF = \"refs/remotes/origin/main\"", "FEATURE_MAIN_REF = \"origin/main\"", FEATMUT),
+    ("Y07", "讀不到 main（記號不在、git 叫不起來）當成 main 上沒有", MF_,
+     "    if rc != 0:\n        raise FeatureMutationError(\"讀不到 main（",
+     "    if rc != 0:\n        return {}\n        raise FeatureMutationError(\"讀不到 main（", FEATMUT),
+    ("Y08", "編號不看樣式", MF_, "    if not m:\n        return None, \"編號要寫成", "    if False:\n        return None, \"編號要寫成", FEATMUT),
+    ("Y09", "編號重複也收", MF_, "            if rec[0] in seen:\n                problems.append(",
+     "            if False:\n                problems.append(", FEATMUT),
+    ("Y10", "測試參數不看樣式（-p、--failfast、絕對路徑、子資料夾都收）", MF_,
+     "        if not FEATURE_TEST_FILE_RE.match(t):\n            return \"測試參數只准", "        if False:\n            return \"測試參數只准", FEATMUT),
+    ("Y11", "錨點檔：是自動駕駛自己的檔也收", MF_, "    if _feature_glob(rel, cfg[\"selfFiles\"][\"paths\"]):", "    if False:", FEATMUT),
+    ("Y12", "錨點檔：是驗收機的檔（verify.files）也收", MF_, "    if _feature_glob(rel, cfg[\"verify\"][\"files\"]):", "    if False:", FEATMUT),
+    ("Y13", "錨點檔：在驗收機保護的範圍（verify.protected）也收", MF_,
+     "    if _feature_glob(rel, cfg[\"verify\"][\"protected\"]):", "    if False:", FEATMUT),
+    ("Y14", "錨點檔：接收模式一律不收的（neverPaths）也收", MF_, "    if _feature_glob(rel, cfg[\"receive\"][\"neverPaths\"]):", "    if False:", FEATMUT),
+    ("Y15", "錨點檔：接收模式一律不收的檔名（neverNames）不擋", MF_,
+     "    if rel.split(\"/\")[-1].lower() in [n.lower() for n in cfg[\"receive\"][\"neverNames\"]]:", "    if False:", FEATMUT),
+    ("Y16", "錨點檔：是功能類突變的清單自己也收", MF_,
+     "    if _feature_glob(rel, [FEATURE_ANCHOR_NEVER[0]]):\n        return \"錨點檔不可以是功能類突變的清單自己\"",
+     "    if False:\n        return \"錨點檔不可以是功能類突變的清單自己\"", FEATMUT),
+    ("Y17", "錨點檔：在 data/ 也收（排程會改它）", MF_,
+     "    if _feature_glob(rel, [FEATURE_ANCHOR_NEVER[1]]):\n        return \"錨點檔不可以在 data/",
+     "    if False:\n        return \"錨點檔不可以在 data/", FEATMUT),
+    ("Y18", "錨點檔：不存在也收", MF_,
+     "    if _os.path.islink(path) or not _os.path.isfile(path):\n        return None, \"%s：錨點檔不存在",
+     "    if False:\n        return None, \"%s：錨點檔不存在", FEATMUT),
+    ("Y19", "錨點檔：路徑寫法不查（..、反斜線、開頭斜線）", MF_,
+     ("    if not isinstance(rel, str) or not rel or rel.startswith(\"/\") or \"\\\\\" in rel or \":\" in rel:",
+      "        if seg in (\"\", \".\", \"..\") or seg != seg.rstrip(\". \") or any(ord(ch) < 32 for ch in seg):"),
+     ("    if not isinstance(rel, str) or not rel:", "        if False:"), FEATMUT),
+    ("Y20", "設定檔讀不到當成沒有保護清單", MF_,
+     "        raise FeatureMutationError(\"讀不到保護清單（",
+     "        return {\"tier1\": {\"paths\": []}, \"selfFiles\": {\"paths\": []}, \"verify\": {\"files\": [], \"protected\": []}, "
+     "\"receive\": {\"neverPaths\": [], \"neverNames\": []}}\n        raise FeatureMutationError(\"讀不到保護清單（", FEATMUT),
+    ("Y21", "測試參數：-k 後面不看名稱（* 這類樣式也收）", MF_,
+     "            if i + 1 >= len(tests) or not FEATURE_TEST_NAME_RE.match(tests[i + 1]):\n                return \"-k 後面",
+     "            if i + 1 >= len(tests):\n                return \"-k 後面", FEATMUT),
+    ("Y22", "測試參數：測試檔不存在也收", MF_, "        if not _os.path.isfile(_os.path.join(root, *t.split(\"/\"))):", "        if False:", FEATMUT),
+    ("Y23", "每一筆的欄位：多出來或少了也收", MF_,
+     "    if not isinstance(e, dict) or sorted(e) != sorted(FEATURE_KEYS):\n        return None, \"每一筆要剛好有",
+     "    if not isinstance(e, dict):\n        return None, \"每一筆要剛好有", FEATMUT),
+    ("Y24", "編號的段名不必等於檔名", MF_, "    if m.group(1) != stage:\n        return None, \"編號 %s 的段名",
+     "    if False:\n        return None, \"編號 %s 的段名", FEATMUT),
+    ("Y25", "說明空白或不是文字也收", MF_, "    if not isinstance(desc, str) or not desc.strip():\n        return None, \"%s：說明",
+     "    if False:\n        return None, \"%s：說明", FEATMUT),
+    ("Y26", "原文與改成的形狀不查（一邊一串、長度不同、不是文字）", MF_,
+     "    if not (one or many):\n        return None, \"%s：原文與改成", "    if False:\n        return None, \"%s：原文與改成", FEATMUT),
+    ("Y27", "最外層不是一串、或空的一串也收", MF_,
+     "        if not isinstance(data, list) or not data:\n            problems.append(\"%s：最外層",
+     "        if False:\n            problems.append(\"%s：最外層", FEATMUT),
+    ("Y28", "JSON 不嚴格（重複的鍵、NaN 照收）", MF_,
+     "    text = data.decode(\"utf-8\")\n    return _json.loads(text, object_pairs_hook=_feature_pairs, parse_constant=_feature_no_constant)",
+     "    text = data.decode(\"utf-8\")\n    return _json.loads(text)", FEATMUT),
+    ("Y29", "收 BOM", MF_, "    if data.startswith(b\"\\xef\\xbb\\xbf\"):\n        raise ValueError(\"不收 BOM\")",
+     "    if False:\n        raise ValueError(\"不收 BOM\")", FEATMUT),
+    ("Y30", "例外不比雜湊（寫了編號就准）", MF_,
+     "        if isinstance(ok, dict) and ok.get(\"main_sha256\") == feature_entry_sha256(main[mid]):", "        if isinstance(ok, dict):", FEATMUT),
+    ("Y31", "例外的雜湊拿分支上的新內容算（不是 main 上的舊內容）", MF_,
+     "        if isinstance(ok, dict) and ok.get(\"main_sha256\") == feature_entry_sha256(main[mid]):",
+     "        if isinstance(ok, dict) and ok.get(\"main_sha256\") == feature_entry_sha256(branch.get(mid) or {}):", FEATMUT),
+    ("Y32", "分支上整個資料夾不見就提早回空的（不跟 main 比）", MF_,
+     "    names = []\n    if _os.path.lexists(folder):",
+     "    names = []\n    if not _os.path.lexists(folder):\n        return [], {\"files\": [], \"count\": 0, \"main\": \"（資料夾不在）\"}\n"
+     "    if _os.path.lexists(folder):", FEATMUT),
+    ("Y33", "倉庫根沒有 .git 也去比 main（讓 git 往上層找倉庫）", MF_,
+     "    return _os.path.exists(_os.path.join(root, \".git\"))", "    return _feature_git(root, [\"rev-parse\", \"--git-dir\"])[0] == 0", FEATMUT),
+    ("Y34", ".git 是檔（worktree）不算倉庫根", MF_,
+     "    return _os.path.exists(_os.path.join(root, \".git\"))", "    return _os.path.isdir(_os.path.join(root, \".git\"))", FEATMUT),
+    ("Y35", "git 的環境變數沒拿掉（GIT_DIR 指到別的倉庫就讀那邊）", MF_,
+     "               if k not in _FEATURE_GIT_ENV_DROP and not k.startswith(\"GIT_CONFIG_KEY_\") and not k.startswith(\"GIT_CONFIG_VALUE_\"))",
+     "               if True)", FEATMUT),
+    ("Y36", "不在 scripts/mutations/ 底下（驗收機的 main 那一份）也嚴格地讀", MF_,
+     "    if _os.path.basename(here) == \"mutations\" and _os.path.basename(_os.path.dirname(here)) == \"scripts\":", "    if True:", FEATMUT),
+    ("Y37", "清單資料夾的路徑寫錯（什麼都沒讀到）", MF_,
+     "FEATURE_DIR = \"scripts/mutations_feature\"", "FEATURE_DIR = \"scripts/mutation_feature\"", FEATMUT),
+    ("Y38", "比 main 的開關永遠關（從不比）", MF_,
+     "    if _feature_is_repo_root(root):\n        main = feature_main_entries(root, ref)", "    if False:\n        main = feature_main_entries(root, ref)", FEATMUT),
+    ("Y39", "公開檔的隱私掃描不收新資料夾", "scripts/test_autopilot_config.py",
+     "    files += sorted(\"scripts/mutations_feature/\" + os.path.basename(p) for p in glob.glob(os.path.join(HERE, \"mutations_feature\", \"*\")))\n",
+     "", FEATSCAN),
+    ("Y40", "清單的說明寫進一個擋字串（詞拆開拼寫在這裡）", "scripts/mutations_feature/MUT1.json",
+     '"desc": "分析頁頁尾的固定聲明少了「未經回測驗證」"', '"desc": "分析頁頁尾的固定聲明少了「未經回測驗證」（' + BANNED_WORDS[0] + '）"', FEATSCAN),
+    ("Y41", "AGENTS.md 第 5 點拿掉功能類突變那一句", "AGENTS.md",
+     "`scripts/mutations_feature/` 的突變同樣不得減少或被改，Codex 看到刪改標 P1。", "", FEATDOCS),
+    ("Y42", "驗包把新資料夾當成一律不收（neverPaths 多一項）", ".claude/autopilot/config.json",
+     "\".gitattributes\", \".gitmodules\"],", "\".gitattributes\", \".gitmodules\", \"scripts/mutations_feature/**\"],",
+     RECEIVE + ["-k", "test_feature_mutation_list_is_not_blocked"]),
+    ("Y43", "main 那一份不讀 main 上的清單（一律回空的）", MF_, "        entries = feature_main_entries(cwd, ref)\n", "        entries = {}\n", FEATMUT),
+    ("Y44", "main 那一份不看目前資料夾的根有沒有 .git（讓 git 往上層找）", MF_,
+     "        if not _feature_is_repo_root(cwd):\n            return [], {\"files\": [], \"count\": 0, \"main\": \"main 那一份：目前資料夾的根沒有",
+     "        if False:\n            return [], {\"files\": [], \"count\": 0, \"main\": \"main 那一份：目前資料夾的根沒有", FEATMUT),
+    ("Y45", "main 那一份讀不到就丟錯（不是回空的）", MF_,
+     "        return [], {\"files\": [], \"count\": 0, \"main\": \"main 那一份：讀不到 main 上的清單",
+     "        raise\n        return [], {\"files\": [], \"count\": 0, \"main\": \"main 那一份：讀不到 main 上的清單", FEATMUT),
+    ("Y46", "分支那一份：main 上的清單讀不懂當成沒有", MF_,
+     "            raise FeatureMutationError(\"main 上的 %s 讀不懂\" % path)", "            continue", FEATMUT),
+    ("Y47", "main 那一份去讀這個檔上兩層的資料夾（不是目前資料夾）", MF_,
+     "        return load_feature_mutations(_os.path.dirname(_os.path.dirname(here)), [m[0] for m in MUTATIONS])\n    return feature_main_mutations()",
+     "        return load_feature_mutations(_os.path.dirname(_os.path.dirname(here)), [m[0] for m in MUTATIONS])\n"
+     "    return feature_main_mutations(_os.path.dirname(_os.path.dirname(here)))", FEATMUT),
+    ("Y48", "清單的說明用 \\u 跳脫寫進一個擋字串（原文掃描看不到）", "scripts/mutations_feature/MUT1.json",
+     '"desc": "換匯助手的固定說明少了「未經實盤驗證」那一句"',
+     '"desc": "換匯助手的固定說明少了「未經實盤驗證」那一句（' + "".join("\\u%04x" % ord(c) for c in BANNED_WORDS[0]) + '）"', FEATSCAN),
+    ("Y49", "測試參數不是一串文字也收", MF_,
+     "    if not isinstance(tests, list) or not all(isinstance(t, str) for t in tests):\n        return \"tests 要是一串文字\"",
+     "    if False:\n        return \"tests 要是一串文字\"", FEATMUT),
+    ("Y50", "非 UTF-8 的位元組換掉照收（不是讀不懂）", MF_, "    text = data.decode(\"utf-8\")\n", "    text = data.decode(\"utf-8\", \"replace\")\n", FEATMUT),
+    ("Y51", "檔名只差大小寫的兩個檔也收", MF_, "        if k in seen:\n            out.append(\"%s 與 %s 的檔名只差大小寫",
+     "        if False:\n            out.append(\"%s 與 %s 的檔名只差大小寫", FEATMUT),
+    ("Y52", "清單資料夾本身是檔也收", MF_,
+     "        if _os.path.islink(folder) or not _os.path.isdir(folder):\n            raise FeatureMutationError(\"%s 要是一個資料夾\"",
+     "        if False:\n            raise FeatureMutationError(\"%s 要是一個資料夾\"", FEATMUT),
+    ("Y53", "main 上的清單資料夾裡有不是 <段>.json 的東西（別的檔、捷徑、資料夾）也收", MF_,
+     "        if meta.split()[:2] not in ([\"100644\", \"blob\"], [\"100755\", \"blob\"]) or not FEATURE_FILE_RE.match(name):",
+     "        if False:", FEATMUT),
+]
+BASELINES += [("featuremut", FEATMUT)]
+
+
+FEATURE_MUTATIONS, FEATURE_INFO = _features_here()
+MUTATIONS += FEATURE_MUTATIONS
