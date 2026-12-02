@@ -1,0 +1,237 @@
+{
+ "date": "2026-12-02",
+ "slot": "close",
+ "slotLabel": "收盤（台股收盤快報）",
+ "title": "收盤：台股收盤快報",
+ "generatedAt": "2026-12-02T13:35:46+08:00",
+ "generatedAtText": "2026-12-02 13:35",
+ "market": {
+  "date": "2026-12-02",
+  "twTradingDay": true,
+  "twPhase": "closed",
+  "twNote": null,
+  "goldQuoteTime": null,
+  "goldQuoteDate": null,
+  "goldFresh": false,
+  "fxDate": "2026-12-01",
+  "fxFresh": false,
+  "simplified": false
+ },
+ "dataStatus": {
+  "total": 16,
+  "ok": 13,
+  "error": 3,
+  "errorNames": [
+   "黃金存摺（台幣）",
+   "黃金存摺（人民幣）",
+   "台銀實體黃金條塊"
+  ]
+ },
+ "sections": [
+  {
+   "type": "quotes",
+   "id": "tw",
+   "title": "台股收盤快報",
+   "items": [
+    {
+     "id": "twii",
+     "name": "台股加權指數",
+     "status": "ok",
+     "currency": "TWD",
+     "unit": "點",
+     "priceLabel": "指數",
+     "price": 41252.01,
+     "priceText": "41,252.01",
+     "change": -288.03,
+     "changeText": "-288.03",
+     "changePct": -0.6934,
+     "changePctText": "-0.69%",
+     "dir": "down",
+     "date": "2026-12-02",
+     "text": "台股加權指數 41,252.01 下跌（-0.69%）",
+     "extra": [
+      {
+       "k": "報價時間",
+       "v": "13:33:00"
+      }
+     ],
+     "compare": {
+      "label": "今早",
+      "before": 41848.86,
+      "beforeText": "41,848.86",
+      "diff": -596.8499999999985,
+      "diffText": "-596.85",
+      "diffPct": -1.426203724545898,
+      "diffPctText": "-1.43%",
+      "dir": "down",
+      "text": "與今早相比下跌 596.85（1.43%）"
+     }
+    },
+    {
+     "id": "tw2330",
+     "name": "台積電 2330",
+     "status": "ok",
+     "currency": "TWD",
+     "unit": "元",
+     "priceLabel": "成交價",
+     "price": 2310.0,
+     "priceText": "2,310",
+     "change": 30.0,
+     "changeText": "30",
+     "changePct": 1.3158,
+     "changePctText": "+1.32%",
+     "dir": "up",
+     "date": "2026-12-02",
+     "text": "台積電 2330 2,310 上漲（+1.32%）",
+     "extra": [
+      {
+       "k": "報價時間",
+       "v": "13:30:00"
+      }
+     ],
+     "compare": {
+      "label": "今早",
+      "before": 2330.0,
+      "beforeText": "2,330",
+      "diff": -20.0,
+      "diffText": "-20",
+      "diffPct": -0.8583690987124464,
+      "diffPctText": "-0.86%",
+      "dir": "down",
+      "text": "與今早相比下跌 20（0.86%）"
+     }
+    },
+    {
+     "id": "tw00646",
+     "name": "元大 S&P500 00646",
+     "status": "ok",
+     "currency": "TWD",
+     "unit": "元",
+     "priceLabel": "成交價",
+     "price": 76.75,
+     "priceText": "76.75",
+     "change": 0.45,
+     "changeText": "0.45",
+     "changePct": 0.5898,
+     "changePctText": "+0.59%",
+     "dir": "up",
+     "date": "2026-12-02",
+     "text": "元大 S&P500 00646 76.75 上漲（+0.59%）",
+     "extra": [
+      {
+       "k": "報價時間",
+       "v": "13:30:00"
+      }
+     ],
+     "compare": {
+      "label": "今早",
+      "before": 76.8,
+      "beforeText": "76.80",
+      "diff": -0.04999999999999716,
+      "diffText": "-0.05",
+      "diffPct": -0.06510416666666297,
+      "diffPctText": "-0.07%",
+      "dir": "down",
+      "text": "與今早相比下跌 0.05（0.07%）"
+     }
+    }
+   ],
+   "subtitle": "台股已收盤，以下是今日收盤價。　（已和今早的晨報做比較）"
+  },
+  {
+   "type": "notes",
+   "id": "observations",
+   "title": "收盤觀察",
+   "subtitle": "以下每一句都是依固定規則自動產生的客觀描述，不是投資建議。",
+   "items": [
+    {
+     "level": "warn",
+     "id": "gold_twd",
+     "text": "黃金存摺（台幣） 這次資料更新失敗（台銀要求瀏覽器驗證（回傳驗證頁），程式過不了，本輪不再重試。），下面的內容不包含它的今日數據。"
+    },
+    {
+     "level": "warn",
+     "id": "gold_cny",
+     "text": "黃金存摺（人民幣） 這次資料更新失敗（台銀要求瀏覽器驗證（回傳驗證頁），程式過不了，本輪不再重試。），下面的內容不包含它的今日數據。"
+    },
+    {
+     "level": "warn",
+     "id": "gold_bar",
+     "text": "台銀實體黃金條塊 這次資料更新失敗（台銀要求瀏覽器驗證（回傳驗證頁），程式過不了，本輪不再重試。），下面的內容不包含它的今日數據。"
+    },
+    {
+     "level": "down",
+     "id": "gold_intl",
+     "text": "國際金價（COMEX 近月期貨） 位於 52 週區間第 7 百分位，接近一年來的低點（區間 3,515.40 ～ 5,318.40）。"
+    },
+    {
+     "level": "up",
+     "id": "tw00646",
+     "text": "元大 S&P500 00646 今天站上 20 日均線（均線 76.46，現價 76.75）。"
+    },
+    {
+     "level": "up",
+     "id": "nvda",
+     "text": "NVIDIA 今天上漲 2.70%，變動幅度較大。"
+    },
+    {
+     "level": "info",
+     "id": "nvda",
+     "text": "NVIDIA 的位置燈號從「相對低檔區」變成「中性」（位於52 週區間第 27 百分位 → 落在 25%～75% 之間）。"
+    },
+    {
+     "level": "up",
+     "id": "gspc",
+     "text": "S&P 500 指數 今天站上 20 日均線（均線 7,383.34，現價 7,404.20）。"
+    },
+    {
+     "level": "down",
+     "id": "btc",
+     "text": "比特幣 位於 52 週區間第 5 百分位，接近一年來的低點（區間 58,559 ～ 86,603）。"
+    },
+    {
+     "level": "up",
+     "id": "fx_usd",
+     "text": "美元 / 台幣 位於 52 週區間第 91 百分位，接近一年來的高點（區間 31.210 ～ 33.175）。"
+    },
+    {
+     "level": "up",
+     "id": "fx_cny",
+     "text": "人民幣 / 台幣 位於 52 週區間第 98 百分位，接近一年來的高點（區間 4.437 ～ 4.987）。"
+    }
+   ]
+  }
+ ],
+ "quoteSnapshot": {
+  "gold_intl": 3636.8,
+  "twii": 41252.01,
+  "tw2330": 2310.0,
+  "tw00646": 76.75,
+  "tw00679b": 26.04,
+  "nvda": 156.67,
+  "gspc": 7404.2,
+  "btc": 59967.35,
+  "wti": 86.75,
+  "fx_usd": 33.005,
+  "fx_cny": 4.977
+ },
+ "signalSnapshot": {
+  "gold_intl": "low",
+  "twii": "mid",
+  "tw2330": "mid",
+  "tw00646": "high",
+  "tw00679b": "mid",
+  "nvda": "mid",
+  "gspc": "mid",
+  "btc": "low",
+  "wti": "mid",
+  "fx_usd": "high",
+  "fx_cny": "high"
+ },
+ "disclaimer": "本報告是把公開市場數據依固定規則整理成白話句子，所有描述都是客觀指標的陳述，未經歷史回測驗證，不構成投資建議，也不保證未來走勢。",
+ "producedBy": {
+  "host": "github-actions",
+  "event": "workflow_dispatch",
+  "runId": "46818189240"
+ }
+}
