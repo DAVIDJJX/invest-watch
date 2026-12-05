@@ -76,6 +76,8 @@ def autopilot_files():
     # P2：驗收機、突變清單、給 Codex 的說明也是公開的保護檔
     files += ["AGENTS.md", "scripts/verify_ci.py", "scripts/test_verify_ci.py"]
     files += sorted("scripts/mutations/" + os.path.basename(p) for p in glob.glob(os.path.join(HERE, "mutations", "*.*")))
+    # MUT1：功能類突變的純資料清單是接收包寫進來的公開檔（對照組 Y39）
+    files += sorted("scripts/mutations_feature/" + os.path.basename(p) for p in glob.glob(os.path.join(HERE, "mutations_feature", "*")))
     return sorted(set(f for f in files if os.path.exists(os.path.join(ROOT, *f.split("/")))))
 
 

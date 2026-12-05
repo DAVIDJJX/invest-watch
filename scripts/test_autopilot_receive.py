@@ -634,6 +634,16 @@ class TestPackageRules(ReceiveBase):
         for p in ("js/app.js", "docs/ANALYSIS.md", "data/history/btc.json", "js/settings.js", "README.md", "docs/CHANGELOG.md"):
             self.assertIsNone(RC.path_problem(p, CFG), p)
 
+    def test_feature_mutation_list_is_not_blocked(self):
+        """停點 MUT1：雲端寫的功能類突變（scripts/mutations_feature/<段>.json）驗包不擋，驗收機當天就跑；scripts/mutations/ 照樣擋。
+        對照組：Y42（設定檔把這個資料夾加進一律不收）。"""
+        self.assertIsNone(RC.path_problem("scripts/mutations_feature/R1.json", CFG))
+        for p in ("scripts/mutations/x.json", "scripts/Mutations/autopilot_mutations.py", "scripts/mutations/R1.json"):
+            self.assertIsNotNone(RC.path_problem(p, CFG), p)
+        self.cloud.commit({"scripts/mutations_feature/R1.json": "[]\n"}, msg="feat: 功能類突變")
+        d, _m = self.cloud.package(self.base, 1)
+        self.assertEqual(self.check(d)["files"], ["scripts/mutations_feature/R1.json"])
+
     def test_rule6_a_protected_file_touched_and_reverted_still_counts(self):
         self.cloud.commit({".claude/hooks/iw_guard.py": "# 改壞\n"})
         run_git(["checkout", "-q", "HEAD~1", "--", ".claude/hooks/iw_guard.py"], self.cloud.dir)
