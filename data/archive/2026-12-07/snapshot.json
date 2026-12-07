@@ -1,9 +1,9 @@
 {
- "updatedAt": "2026-12-07T13:35:50+08:00",
- "updatedAtText": "2026-12-07 13:35",
+ "updatedAt": "2026-12-07T15:31:01+08:00",
+ "updatedAtText": "2026-12-07 15:31",
  "timezone": "Asia/Taipei (UTC+8)",
- "slot": "close",
- "slotLabel": "收盤（台股收盤快報）",
+ "slot": "review",
+ "slotLabel": "盤後（檢討與分析）",
  "mode": "full",
  "summary": {
   "total": 16,
@@ -45,8 +45,8 @@
    "carriedOver": true,
    "carriedReason": "台銀要求瀏覽器驗證、程式過不了；已經連續被擋 19 輪，今天已經試過一次，下一個營業日 09:00 以後再試（這一輪沒有連台銀）",
    "freshness": "stale",
-   "lastDueAt": "2026-12-07T13:30:00+08:00",
-   "nextDueAt": "2026-12-07T14:00:00+08:00"
+   "lastDueAt": "2026-12-07T15:30:00+08:00",
+   "nextDueAt": "2026-12-07T16:00:00+08:00"
   },
   "gold_cny": {
    "id": "gold_cny",
@@ -76,8 +76,8 @@
    "carriedOver": true,
    "carriedReason": "台銀要求瀏覽器驗證、程式過不了；已經連續被擋 19 輪，今天已經試過一次，下一個營業日 09:00 以後再試（這一輪沒有連台銀）",
    "freshness": "stale",
-   "lastDueAt": "2026-12-07T13:30:00+08:00",
-   "nextDueAt": "2026-12-07T14:00:00+08:00"
+   "lastDueAt": "2026-12-07T15:30:00+08:00",
+   "nextDueAt": "2026-12-07T16:00:00+08:00"
   },
   "gold_bar": {
    "id": "gold_bar",
@@ -148,8 +148,8 @@
    "carriedOver": true,
    "carriedReason": "台銀要求瀏覽器驗證、程式過不了；已經連續被擋 19 輪，今天已經試過一次，下一個營業日 09:00 以後再試（這一輪沒有連台銀）",
    "freshness": "stale",
-   "lastDueAt": "2026-12-07T13:05:00+08:00",
-   "nextDueAt": "2026-12-07T15:05:00+08:00"
+   "lastDueAt": "2026-12-07T15:05:00+08:00",
+   "nextDueAt": "2026-12-08T10:05:00+08:00"
   },
   "gold_intl": {
    "id": "gold_intl",
@@ -162,10 +162,10 @@
    "decimals": 2,
    "priceLabel": "近月期貨",
    "status": "ok",
-   "price": 3789.1,
+   "price": 3790.6,
    "prevClose": 3800.8,
-   "change": -11.7,
-   "changePct": -0.3078,
+   "change": -10.2,
+   "changePct": -0.2684,
    "date": "2026-12-07",
    "points": 324,
    "spark": [
@@ -208,16 +208,16 @@
     3770.899902,
     3783.300049,
     3800.8,
-    3789.1
+    3790.6
    ],
-   "fetchedAt": "2026-12-07T13:35:34+08:00",
+   "fetchedAt": "2026-12-07T15:30:45+08:00",
    "error": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-07T13:35:34+08:00",
-   "lastSuccessAt": "2026-12-07T13:35:34+08:00",
+   "lastAttemptAt": "2026-12-07T15:30:45+08:00",
+   "lastSuccessAt": "2026-12-07T15:30:45+08:00",
    "freshness": "fresh",
-   "lastDueAt": "2026-12-07T13:35:00+08:00",
-   "nextDueAt": "2026-12-07T15:30:00+08:00"
+   "lastDueAt": "2026-12-07T15:30:00+08:00",
+   "nextDueAt": "2026-12-08T09:30:00+08:00"
   },
   "twii": {
    "id": "twii",
@@ -278,7 +278,7 @@
     43639.71,
     38886.28
    ],
-   "fetchedAt": "2026-12-07T13:35:35+08:00",
+   "fetchedAt": "2026-12-07T15:30:46+08:00",
    "error": null,
    "open": 40456.67,
    "high": 40456.67,
@@ -286,11 +286,11 @@
    "quoteTime": "13:33:00",
    "sourceNote": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-07T13:35:35+08:00",
-   "lastSuccessAt": "2026-12-07T13:35:35+08:00",
+   "lastAttemptAt": "2026-12-07T15:30:46+08:00",
+   "lastSuccessAt": "2026-12-07T15:30:46+08:00",
    "freshness": "fresh",
-   "lastDueAt": "2026-12-07T13:35:00+08:00",
-   "nextDueAt": "2026-12-07T13:40:00+08:00"
+   "lastDueAt": "2026-12-07T15:30:00+08:00",
+   "nextDueAt": "2026-12-07T15:40:00+08:00"
   },
   "tw2330": {
    "id": "tw2330",
@@ -351,7 +351,7 @@
     2405.0,
     2140.0
    ],
-   "fetchedAt": "2026-12-07T13:35:37+08:00",
+   "fetchedAt": "2026-12-07T15:30:48+08:00",
    "error": null,
    "open": 2215.0,
    "high": 2235.0,
@@ -359,11 +359,11 @@
    "quoteTime": "13:30:00",
    "sourceNote": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-07T13:35:37+08:00",
-   "lastSuccessAt": "2026-12-07T13:35:37+08:00",
+   "lastAttemptAt": "2026-12-07T15:30:48+08:00",
+   "lastSuccessAt": "2026-12-07T15:30:48+08:00",
    "freshness": "fresh",
-   "lastDueAt": "2026-12-07T13:35:00+08:00",
-   "nextDueAt": "2026-12-07T13:40:00+08:00"
+   "lastDueAt": "2026-12-07T15:30:00+08:00",
+   "nextDueAt": "2026-12-07T15:40:00+08:00"
   },
   "tw00646": {
    "id": "tw00646",
@@ -424,7 +424,7 @@
     9999.95,
     75.65
    ],
-   "fetchedAt": "2026-12-07T13:35:41+08:00",
+   "fetchedAt": "2026-12-07T15:30:52+08:00",
    "error": null,
    "open": 75.6,
    "high": 75.9,
@@ -432,11 +432,11 @@
    "quoteTime": "13:30:00",
    "sourceNote": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-07T13:35:41+08:00",
-   "lastSuccessAt": "2026-12-07T13:35:41+08:00",
+   "lastAttemptAt": "2026-12-07T15:30:52+08:00",
+   "lastSuccessAt": "2026-12-07T15:30:52+08:00",
    "freshness": "fresh",
-   "lastDueAt": "2026-12-07T13:35:00+08:00",
-   "nextDueAt": "2026-12-07T13:40:00+08:00"
+   "lastDueAt": "2026-12-07T15:30:00+08:00",
+   "nextDueAt": "2026-12-07T15:40:00+08:00"
   },
   "tw00679b": {
    "id": "tw00679b",
@@ -497,7 +497,7 @@
     28.0,
     26.21
    ],
-   "fetchedAt": "2026-12-07T13:35:41+08:00",
+   "fetchedAt": "2026-12-07T15:30:52+08:00",
    "error": null,
    "open": 26.28,
    "high": 26.35,
@@ -505,11 +505,11 @@
    "quoteTime": "13:30:00",
    "sourceNote": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-07T13:35:41+08:00",
-   "lastSuccessAt": "2026-12-07T13:35:41+08:00",
+   "lastAttemptAt": "2026-12-07T15:30:52+08:00",
+   "lastSuccessAt": "2026-12-07T15:30:52+08:00",
    "freshness": "fresh",
-   "lastDueAt": "2026-12-07T13:35:00+08:00",
-   "nextDueAt": "2026-12-07T13:40:00+08:00"
+   "lastDueAt": "2026-12-07T15:30:00+08:00",
+   "nextDueAt": "2026-12-07T15:40:00+08:00"
   },
   "nvda": {
    "id": "nvda",
@@ -570,14 +570,14 @@
     150.570007,
     138.81
    ],
-   "fetchedAt": "2026-12-07T13:35:43+08:00",
+   "fetchedAt": "2026-12-07T15:30:54+08:00",
    "error": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-07T13:35:43+08:00",
-   "lastSuccessAt": "2026-12-07T13:35:43+08:00",
+   "lastAttemptAt": "2026-12-07T15:30:54+08:00",
+   "lastSuccessAt": "2026-12-07T15:30:54+08:00",
    "freshness": "fresh",
-   "lastDueAt": "2026-12-07T13:35:00+08:00",
-   "nextDueAt": "2026-12-07T13:40:00+08:00"
+   "lastDueAt": "2026-12-07T15:30:00+08:00",
+   "nextDueAt": "2026-12-07T15:40:00+08:00"
   },
   "gspc": {
    "id": "gspc",
@@ -638,14 +638,14 @@
     7405.97998,
     7297.07
    ],
-   "fetchedAt": "2026-12-07T13:35:45+08:00",
+   "fetchedAt": "2026-12-07T15:30:56+08:00",
    "error": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-07T13:35:45+08:00",
-   "lastSuccessAt": "2026-12-07T13:35:45+08:00",
+   "lastAttemptAt": "2026-12-07T15:30:56+08:00",
+   "lastSuccessAt": "2026-12-07T15:30:56+08:00",
    "freshness": "fresh",
-   "lastDueAt": "2026-12-07T13:35:00+08:00",
-   "nextDueAt": "2026-12-07T13:40:00+08:00"
+   "lastDueAt": "2026-12-07T15:30:00+08:00",
+   "nextDueAt": "2026-12-07T15:40:00+08:00"
   },
   "btc": {
    "id": "btc",
@@ -658,10 +658,10 @@
    "decimals": 0,
    "priceLabel": "現價",
    "status": "ok",
-   "price": 47697.44,
-   "prevClose": 46326.77,
-   "change": 1370.67,
-   "changePct": 2.9587,
+   "price": 48145.25,
+   "prevClose": 46408.949219,
+   "change": 1736.300781,
+   "changePct": 3.7413,
    "date": "2026-12-07",
    "points": 400,
    "spark": [
@@ -703,17 +703,17 @@
     52760.890625,
     45358.289062,
     43018.335938,
-    46326.77,
-    47697.44
+    46408.949219,
+    48145.25
    ],
-   "fetchedAt": "2026-12-07T13:35:47+08:00",
+   "fetchedAt": "2026-12-07T15:30:58+08:00",
    "error": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-07T13:35:47+08:00",
-   "lastSuccessAt": "2026-12-07T13:35:47+08:00",
+   "lastAttemptAt": "2026-12-07T15:30:58+08:00",
+   "lastSuccessAt": "2026-12-07T15:30:58+08:00",
    "freshness": "fresh",
-   "lastDueAt": "2026-12-07T13:35:00+08:00",
-   "nextDueAt": "2026-12-07T13:40:00+08:00"
+   "lastDueAt": "2026-12-07T15:30:00+08:00",
+   "nextDueAt": "2026-12-07T15:40:00+08:00"
   },
   "wti": {
    "id": "wti",
@@ -726,10 +726,10 @@
    "decimals": 2,
    "priceLabel": "近月期貨",
    "status": "ok",
-   "price": 84.43,
+   "price": 84.48,
    "prevClose": 84.43,
-   "change": 0.0,
-   "changePct": 0.0,
+   "change": 0.05,
+   "changePct": 0.0592,
    "date": "2026-12-07",
    "points": 339,
    "spark": [
@@ -772,16 +772,16 @@
     84.360001,
     83.150002,
     84.43,
-    84.43
+    84.48
    ],
-   "fetchedAt": "2026-12-07T13:35:49+08:00",
+   "fetchedAt": "2026-12-07T15:31:00+08:00",
    "error": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-07T13:35:49+08:00",
-   "lastSuccessAt": "2026-12-07T13:35:49+08:00",
+   "lastAttemptAt": "2026-12-07T15:31:00+08:00",
+   "lastSuccessAt": "2026-12-07T15:31:00+08:00",
    "freshness": "fresh",
-   "lastDueAt": "2026-12-07T13:35:00+08:00",
-   "nextDueAt": "2026-12-07T13:40:00+08:00"
+   "lastDueAt": "2026-12-07T15:30:00+08:00",
+   "nextDueAt": "2026-12-07T15:40:00+08:00"
   },
   "fx_usd": {
    "id": "fx_usd",
@@ -842,7 +842,7 @@
     33.0,
     33.07
    ],
-   "fetchedAt": "2026-12-07T13:35:50+08:00",
+   "fetchedAt": "2026-12-07T15:31:00+08:00",
    "error": null,
    "spotBuy": 32.97,
    "spotSell": 33.07,
@@ -851,11 +851,11 @@
    "historyNote": "FinMind 還沒有比 2026-12-04 更新的資料（當天那一筆要等它發布），這一輪沒有新增歷史點",
    "sourceLabel": "台銀每日匯率（經 FinMind）",
    "source": "cloud",
-   "lastAttemptAt": "2026-12-07T13:35:50+08:00",
-   "lastSuccessAt": "2026-12-07T13:35:50+08:00",
+   "lastAttemptAt": "2026-12-07T15:31:00+08:00",
+   "lastSuccessAt": "2026-12-07T15:31:00+08:00",
    "freshness": "fresh",
-   "lastDueAt": "2026-12-07T13:35:00+08:00",
-   "nextDueAt": "2026-12-07T15:30:00+08:00"
+   "lastDueAt": "2026-12-07T15:30:00+08:00",
+   "nextDueAt": "2026-12-08T09:30:00+08:00"
   },
   "fx_cny": {
    "id": "fx_cny",
@@ -916,7 +916,7 @@
     4.97,
     4.973
    ],
-   "fetchedAt": "2026-12-07T13:35:50+08:00",
+   "fetchedAt": "2026-12-07T15:31:01+08:00",
    "error": null,
    "spotBuy": 4.923,
    "spotSell": 4.973,
@@ -925,34 +925,34 @@
    "historyNote": "FinMind 還沒有比 2026-12-04 更新的資料（當天那一筆要等它發布），這一輪沒有新增歷史點",
    "sourceLabel": "台銀每日匯率（經 FinMind）",
    "source": "cloud",
-   "lastAttemptAt": "2026-12-07T13:35:50+08:00",
-   "lastSuccessAt": "2026-12-07T13:35:50+08:00",
+   "lastAttemptAt": "2026-12-07T15:31:01+08:00",
+   "lastSuccessAt": "2026-12-07T15:31:01+08:00",
    "freshness": "fresh",
-   "lastDueAt": "2026-12-07T13:35:00+08:00",
-   "nextDueAt": "2026-12-07T15:30:00+08:00"
+   "lastDueAt": "2026-12-07T15:30:00+08:00",
+   "nextDueAt": "2026-12-08T09:30:00+08:00"
   }
  },
  "sources": {
   "cloud": {
-   "runAt": "2026-12-07T13:35:50+08:00",
-   "slot": "close",
+   "runAt": "2026-12-07T15:31:01+08:00",
+   "slot": "review",
    "mode": "full",
    "ok": 13,
    "error": 0,
    "requests": 15,
    "ageMinutes": 0,
-   "nextDueAt": "2026-12-07T13:40:00+08:00",
+   "nextDueAt": "2026-12-07T15:40:00+08:00",
    "status": "ok"
   },
   "local": {
-   "runAt": "2026-12-07T13:30:13+08:00",
+   "runAt": "2026-12-07T15:30:14+08:00",
    "slot": "light",
    "mode": "light",
    "ok": 0,
    "error": 3,
    "requests": 0,
-   "ageMinutes": 5,
-   "nextDueAt": "2026-12-07T14:00:00+08:00",
+   "ageMinutes": 1,
+   "nextDueAt": "2026-12-07T16:00:00+08:00",
    "status": "ok"
   }
  }
