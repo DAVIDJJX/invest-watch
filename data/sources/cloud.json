@@ -1,7 +1,7 @@
 {
  "source": "cloud",
- "runAt": "2026-12-09T09:40:42+08:00",
- "runAtText": "2026-12-09 09:40",
+ "runAt": "2026-12-09T10:10:42+08:00",
+ "runAtText": "2026-12-09 10:10",
  "timezone": "Asia/Taipei (UTC+8)",
  "slot": "light",
  "slotLabel": "盤中更新（只更新現價）",
@@ -20,10 +20,10 @@
    "decimals": 0,
    "priceLabel": "國際換算估算",
    "status": "ok",
-   "price": 4029.718537,
+   "price": 4019.494935,
    "prevClose": 4065.7532,
-   "change": -36.034663,
-   "changePct": -0.8863,
+   "change": -46.258265,
+   "changePct": -1.1378,
    "date": "2026-12-09",
    "points": 290,
    "spark": [
@@ -66,35 +66,35 @@
     3909.8609,
     4045.6245,
     4065.7532,
-    4029.7185
+    4019.4949
    ],
-   "fetchedAt": "2026-12-09T09:40:32+08:00",
+   "fetchedAt": "2026-12-09T10:10:32+08:00",
    "error": null,
    "estimateOf": "gold_twd",
    "sourceLabel": "國際換算估算（不是台銀牌告）",
    "estimate": {
     "goldSymbol": "GC=F",
-    "goldUsd": 3778.3,
-    "goldAt": "2026-12-09T09:30:29+08:00",
+    "goldUsd": 3768.6,
+    "goldAt": "2026-12-09T10:00:25+08:00",
     "fxSymbol": "TWD=X",
-    "fx": 32.983,
-    "fxAt": "2026-12-09T09:40:31+08:00",
-    "skewMinutes": 10.0,
+    "fx": 32.984,
+    "fxAt": "2026-12-09T10:10:30+08:00",
+    "skewMinutes": 10.1,
     "maxSkewMinutes": 60,
     "calibration": 1.005767,
     "calibrationFrom": "2026-09-24",
     "calibrationTo": "2026-10-28",
     "calibrationDays": 20,
     "gramsPerTroyOunce": 31.1035,
-    "note": "金價取 12-09 09:30、匯率取 12-09 09:40（台北時間）"
+    "note": "金價取 12-09 10:00、匯率取 12-09 10:10（台北時間）"
    },
    "switchAfterTradingDays": 1,
    "typicalErrorPct": 0.6,
    "backfillThrough": "2026-11-10",
    "historyNote": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-09T09:40:32+08:00",
-   "lastSuccessAt": "2026-12-09T09:40:32+08:00"
+   "lastAttemptAt": "2026-12-09T10:10:32+08:00",
+   "lastSuccessAt": "2026-12-09T10:10:32+08:00"
   },
   "gold_cny_est": {
    "id": "gold_cny_est",
@@ -107,10 +107,10 @@
    "decimals": 2,
    "priceLabel": "國際換算估算",
    "status": "ok",
-   "price": 813.506437,
+   "price": 811.381459,
    "prevClose": 820.1383,
-   "change": -6.631863,
-   "changePct": -0.8086,
+   "change": -8.756841,
+   "changePct": -1.0677,
    "date": "2026-12-09",
    "points": 290,
    "spark": [
@@ -153,35 +153,35 @@
     788.2031,
     815.0728,
     820.1383,
-    813.5064
+    811.3815
    ],
-   "fetchedAt": "2026-12-09T09:40:34+08:00",
+   "fetchedAt": "2026-12-09T10:10:34+08:00",
    "error": null,
    "estimateOf": "gold_cny",
    "sourceLabel": "國際換算估算（不是台銀牌告）",
    "estimate": {
     "goldSymbol": "GC=F",
-    "goldUsd": 3778.3,
-    "goldAt": "2026-12-09T09:30:29+08:00",
+    "goldUsd": 3768.6,
+    "goldAt": "2026-12-09T10:00:25+08:00",
     "fxSymbol": "CNY=X",
-    "fx": 6.6747,
-    "fxAt": "2026-12-09T09:40:25+08:00",
-    "skewMinutes": 9.9,
+    "fx": 6.6744,
+    "fxAt": "2026-12-09T10:10:33+08:00",
+    "skewMinutes": 10.1,
     "maxSkewMinutes": 60,
     "calibration": 1.003326,
     "calibrationFrom": "2026-09-24",
     "calibrationTo": "2026-10-28",
     "calibrationDays": 20,
     "gramsPerTroyOunce": 31.1035,
-    "note": "金價取 12-09 09:30、匯率取 12-09 09:40（台北時間）"
+    "note": "金價取 12-09 10:00、匯率取 12-09 10:10（台北時間）"
    },
    "switchAfterTradingDays": 1,
    "typicalErrorPct": 0.6,
    "backfillThrough": "2026-11-10",
    "historyNote": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-09T09:40:34+08:00",
-   "lastSuccessAt": "2026-12-09T09:40:34+08:00"
+   "lastAttemptAt": "2026-12-09T10:10:34+08:00",
+   "lastSuccessAt": "2026-12-09T10:10:34+08:00"
   },
   "gold_intl": {
    "id": "gold_intl",
@@ -261,10 +261,10 @@
    "decimals": 2,
    "priceLabel": "指數",
    "status": "ok",
-   "price": 38551.45,
+   "price": 38764.96,
    "prevClose": 38976.81,
-   "change": -425.36,
-   "changePct": -1.0913,
+   "change": -211.85,
+   "changePct": -0.5435,
    "date": "2026-12-09",
    "points": 315,
    "spark": [
@@ -307,18 +307,18 @@
     43639.71,
     38886.28,
     38976.81,
-    38551.45
+    38764.96
    ],
-   "fetchedAt": "2026-12-09T09:40:34+08:00",
+   "fetchedAt": "2026-12-09T10:10:34+08:00",
    "error": null,
    "open": 38756.66,
-   "high": 38947.69,
+   "high": 38967.33,
    "low": 38496.53,
-   "quoteTime": "09:40:10",
+   "quoteTime": "10:10:05",
    "sourceNote": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-09T09:40:34+08:00",
-   "lastSuccessAt": "2026-12-09T09:40:34+08:00"
+   "lastAttemptAt": "2026-12-09T10:10:34+08:00",
+   "lastSuccessAt": "2026-12-09T10:10:34+08:00"
   },
   "tw2330": {
    "id": "tw2330",
@@ -331,10 +331,10 @@
    "decimals": 0,
    "priceLabel": "成交價",
    "status": "ok",
-   "price": 2117.5,
+   "price": 2120.0,
    "prevClose": 2130.0,
-   "change": -12.5,
-   "changePct": -0.5869,
+   "change": -10.0,
+   "changePct": -0.4695,
    "date": "2026-12-09",
    "points": 314,
    "spark": [
@@ -377,18 +377,18 @@
     2405.0,
     2140.0,
     2130.0,
-    2117.5
+    2120.0
    ],
-   "fetchedAt": "2026-12-09T09:40:34+08:00",
+   "fetchedAt": "2026-12-09T10:10:34+08:00",
    "error": null,
    "open": 2110.0,
-   "high": 2130.0,
+   "high": 2135.0,
    "low": 2105.0,
-   "quoteTime": "09:40:05",
+   "quoteTime": "10:10:05",
    "sourceNote": "該時點無成交，暫以當日最高最低均價顯示",
    "source": "cloud",
-   "lastAttemptAt": "2026-12-09T09:40:34+08:00",
-   "lastSuccessAt": "2026-12-09T09:40:34+08:00"
+   "lastAttemptAt": "2026-12-09T10:10:34+08:00",
+   "lastSuccessAt": "2026-12-09T10:10:34+08:00"
   },
   "tw00646": {
    "id": "tw00646",
@@ -401,10 +401,10 @@
    "decimals": 2,
    "priceLabel": "成交價",
    "status": "ok",
-   "price": 75.2,
+   "price": 75.225,
    "prevClose": 75.4,
-   "change": -0.2,
-   "changePct": -0.2653,
+   "change": -0.175,
+   "changePct": -0.2321,
    "date": "2026-12-09",
    "points": 315,
    "spark": [
@@ -447,18 +447,18 @@
     9999.95,
     75.65,
     75.4,
-    75.2
+    75.225
    ],
-   "fetchedAt": "2026-12-09T09:40:34+08:00",
+   "fetchedAt": "2026-12-09T10:10:34+08:00",
    "error": null,
    "open": 75.3,
-   "high": 75.3,
+   "high": 75.35,
    "low": 75.1,
-   "quoteTime": "09:39:53",
+   "quoteTime": "10:09:52",
    "sourceNote": "該時點無成交，暫以當日最高最低均價顯示",
    "source": "cloud",
-   "lastAttemptAt": "2026-12-09T09:40:34+08:00",
-   "lastSuccessAt": "2026-12-09T09:40:34+08:00"
+   "lastAttemptAt": "2026-12-09T10:10:34+08:00",
+   "lastSuccessAt": "2026-12-09T10:10:34+08:00"
   },
   "tw00679b": {
    "id": "tw00679b",
@@ -471,10 +471,10 @@
    "decimals": 2,
    "priceLabel": "成交價",
    "status": "ok",
-   "price": 26.275,
+   "price": 26.28,
    "prevClose": 26.37,
-   "change": -0.095,
-   "changePct": -0.3603,
+   "change": -0.09,
+   "changePct": -0.3413,
    "date": "2026-12-09",
    "points": 315,
    "spark": [
@@ -517,18 +517,18 @@
     28.0,
     26.209999,
     26.370001,
-    26.275
+    26.28
    ],
-   "fetchedAt": "2026-12-09T09:40:34+08:00",
+   "fetchedAt": "2026-12-09T10:10:34+08:00",
    "error": null,
    "open": 26.29,
-   "high": 26.3,
+   "high": 26.31,
    "low": 26.25,
-   "quoteTime": "09:40:01",
+   "quoteTime": "10:09:58",
    "sourceNote": "該時點無成交，暫以當日最高最低均價顯示",
    "source": "cloud",
-   "lastAttemptAt": "2026-12-09T09:40:34+08:00",
-   "lastSuccessAt": "2026-12-09T09:40:34+08:00"
+   "lastAttemptAt": "2026-12-09T10:10:34+08:00",
+   "lastSuccessAt": "2026-12-09T10:10:34+08:00"
   },
   "nvda": {
    "id": "nvda",
@@ -589,11 +589,11 @@
     130.869995,
     129.86
    ],
-   "fetchedAt": "2026-12-09T09:40:36+08:00",
+   "fetchedAt": "2026-12-09T10:10:36+08:00",
    "error": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-09T09:40:36+08:00",
-   "lastSuccessAt": "2026-12-09T09:40:36+08:00"
+   "lastAttemptAt": "2026-12-09T10:10:36+08:00",
+   "lastSuccessAt": "2026-12-09T10:10:36+08:00"
   },
   "gspc": {
    "id": "gspc",
@@ -654,11 +654,11 @@
     7222.540039,
     7257.08
    ],
-   "fetchedAt": "2026-12-09T09:40:38+08:00",
+   "fetchedAt": "2026-12-09T10:10:38+08:00",
    "error": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-09T09:40:38+08:00",
-   "lastSuccessAt": "2026-12-09T09:40:38+08:00"
+   "lastAttemptAt": "2026-12-09T10:10:38+08:00",
+   "lastSuccessAt": "2026-12-09T10:10:38+08:00"
   },
   "btc": {
    "id": "btc",
@@ -671,10 +671,10 @@
    "decimals": 0,
    "priceLabel": "現價",
    "status": "ok",
-   "price": 47376.19,
+   "price": 47527.0,
    "prevClose": 47462.95,
-   "change": -86.76,
-   "changePct": -0.1828,
+   "change": 64.05,
+   "changePct": 0.1349,
    "date": "2026-12-09",
    "points": 400,
    "spark": [
@@ -717,13 +717,13 @@
     46408.949219,
     47403.433594,
     47462.95,
-    47376.19
+    47527.0
    ],
-   "fetchedAt": "2026-12-09T09:40:40+08:00",
+   "fetchedAt": "2026-12-09T10:10:40+08:00",
    "error": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-09T09:40:40+08:00",
-   "lastSuccessAt": "2026-12-09T09:40:40+08:00"
+   "lastAttemptAt": "2026-12-09T10:10:40+08:00",
+   "lastSuccessAt": "2026-12-09T10:10:40+08:00"
   },
   "wti": {
    "id": "wti",
@@ -736,10 +736,10 @@
    "decimals": 2,
    "priceLabel": "近月期貨",
    "status": "ok",
-   "price": 82.29,
+   "price": 82.39,
    "prevClose": 81.589996,
-   "change": 0.700004,
-   "changePct": 0.858,
+   "change": 0.800004,
+   "changePct": 0.9805,
    "date": "2026-12-08",
    "points": 340,
    "spark": [
@@ -782,13 +782,13 @@
     83.150002,
     84.43,
     81.589996,
-    82.29
+    82.290001
    ],
-   "fetchedAt": "2026-12-09T09:40:42+08:00",
+   "fetchedAt": "2026-12-09T10:10:42+08:00",
    "error": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-09T09:40:42+08:00",
-   "lastSuccessAt": "2026-12-09T09:40:42+08:00"
+   "lastAttemptAt": "2026-12-09T10:10:42+08:00",
+   "lastSuccessAt": "2026-12-09T10:10:42+08:00"
   },
   "fx_usd": {
    "id": "fx_usd",
