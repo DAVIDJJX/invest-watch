@@ -1,10 +1,10 @@
 {
  "date": "2026-12-09",
- "slot": "morning",
- "slotLabel": "晨報（了解今天狀況）",
- "title": "晨報：了解今天狀況",
- "generatedAt": "2026-12-09T09:31:04+08:00",
- "generatedAtText": "2026-12-09 09:31",
+ "slot": "midmorning",
+ "slotLabel": "午前（盤中整理）",
+ "title": "午前：盤中整理",
+ "generatedAt": "2026-12-09T11:31:15+08:00",
+ "generatedAtText": "2026-12-09 11:31",
  "market": {
   "date": "2026-12-09",
   "twTradingDay": true,
@@ -30,84 +30,118 @@
  "sections": [
   {
    "type": "quotes",
-   "id": "intl",
-   "title": "隔夜美股與國際行情",
+   "id": "tw",
+   "title": "台股盤中",
    "items": [
     {
-     "id": "nvda",
-     "name": "NVIDIA",
+     "id": "twii",
+     "name": "台股加權指數",
      "status": "ok",
-     "currency": "USD",
-     "unit": "美元",
-     "priceLabel": "收盤價",
-     "price": 129.86,
-     "priceText": "129.86",
-     "change": -1.009995,
-     "changeText": "-1.01",
-     "changePct": -0.7718,
-     "changePctText": "-0.77%",
-     "dir": "down",
-     "date": "2026-12-08",
-     "text": "NVIDIA 129.86 下跌（-0.77%）"
-    },
-    {
-     "id": "gspc",
-     "name": "S&P 500 指數",
-     "status": "ok",
-     "currency": "USD",
+     "currency": "TWD",
      "unit": "點",
      "priceLabel": "指數",
-     "price": 7257.08,
-     "priceText": "7,257.08",
-     "change": 34.539961,
-     "changeText": "34.54",
-     "changePct": 0.4782,
-     "changePctText": "+0.48%",
-     "dir": "up",
-     "date": "2026-12-08",
-     "text": "S&P 500 指數 7,257.08 上漲（+0.48%）"
-    },
-    {
-     "id": "btc",
-     "name": "比特幣",
-     "status": "ok",
-     "currency": "USD",
-     "unit": "美元",
-     "priceLabel": "現價",
-     "price": 47364.14,
-     "priceText": "47,364",
-     "change": -98.81,
-     "changeText": "-99",
-     "changePct": -0.2082,
-     "changePctText": "-0.21%",
+     "price": 38441.23,
+     "priceText": "38,441.23",
+     "change": -535.58,
+     "changeText": "-535.58",
+     "changePct": -1.3741,
+     "changePctText": "-1.37%",
      "dir": "down",
      "date": "2026-12-09",
-     "text": "比特幣 47,364 下跌（-0.21%）"
+     "text": "台股加權指數 38,441.23 下跌（-1.37%）",
+     "extra": [
+      {
+       "k": "報價時間",
+       "v": "11:30:15"
+      }
+     ],
+     "compare": {
+      "label": "今早",
+      "before": 38602.0,
+      "beforeText": "38,602.00",
+      "diff": -160.7699999999968,
+      "diffText": "-160.77",
+      "diffPct": -0.416481011346554,
+      "diffPctText": "-0.42%",
+      "dir": "down",
+      "text": "與今早相比下跌 160.77（0.42%）"
+     }
     },
     {
-     "id": "wti",
-     "name": "WTI 原油",
+     "id": "tw2330",
+     "name": "台積電 2330",
      "status": "ok",
-     "currency": "USD",
-     "unit": "美元 / 桶",
-     "priceLabel": "近月期貨",
-     "price": 82.07,
-     "priceText": "82.07",
-     "change": 0.480004,
-     "changeText": "0.48",
-     "changePct": 0.5883,
-     "changePctText": "+0.59%",
-     "dir": "up",
-     "date": "2026-12-08",
-     "text": "WTI 原油 82.07 上漲（+0.59%）"
+     "currency": "TWD",
+     "unit": "元",
+     "priceLabel": "成交價",
+     "price": 2117.5,
+     "priceText": "2,118",
+     "change": -12.5,
+     "changeText": "-12",
+     "changePct": -0.5869,
+     "changePctText": "-0.59%",
+     "dir": "down",
+     "date": "2026-12-09",
+     "text": "台積電 2330 2,118 下跌（-0.59%）",
+     "extra": [
+      {
+       "k": "報價時間",
+       "v": "11:30:00"
+      }
+     ],
+     "compare": {
+      "label": "今早",
+      "before": 2117.5,
+      "beforeText": "2,118",
+      "diff": 0.0,
+      "diffText": "0",
+      "diffPct": 0.0,
+      "diffPctText": "+0.00%",
+      "dir": "flat",
+      "text": "與今早相同，沒有變動。"
+     }
+    },
+    {
+     "id": "tw00646",
+     "name": "元大 S&P500 00646",
+     "status": "ok",
+     "currency": "TWD",
+     "unit": "元",
+     "priceLabel": "成交價",
+     "price": 75.2,
+     "priceText": "75.20",
+     "change": -0.2,
+     "changeText": "-0.20",
+     "changePct": -0.2653,
+     "changePctText": "-0.27%",
+     "dir": "down",
+     "date": "2026-12-09",
+     "text": "元大 S&P500 00646 75.20 下跌（-0.27%）",
+     "extra": [
+      {
+       "k": "報價時間",
+       "v": "11:29:56"
+      }
+     ],
+     "compare": {
+      "label": "今早",
+      "before": 75.225,
+      "beforeText": "75.22",
+      "diff": -0.024999999999991473,
+      "diffText": "-0.02",
+      "diffPct": -0.033233632436013925,
+      "diffPctText": "-0.03%",
+      "dir": "down",
+      "text": "與今早相比下跌 0.02（0.03%）"
+     }
     }
    ],
-   "subtitle": "台灣早上看到的美股是前一個交易日的收盤；比特幣則是 24 小時連續交易。"
+   "subtitle": "台股盤中即時報價。　（已和今早的晨報做比較）"
   },
   {
    "type": "quotes",
    "id": "bot",
-   "title": "今早台銀金價與匯率掛牌",
+   "title": "金價與匯率",
    "items": [
     {
      "id": "gold_twd",
@@ -185,7 +219,18 @@
        "k": "資料日期",
        "v": "2026-12-08"
       }
-     ]
+     ],
+     "compare": {
+      "label": "今早",
+      "before": 33.04,
+      "beforeText": "33.040",
+      "diff": 0.0,
+      "diffText": "0.000",
+      "diffPct": 0.0,
+      "diffPctText": "+0.00%",
+      "dir": "flat",
+      "text": "與今早相同，沒有變動。"
+     }
     },
     {
      "id": "fx_cny",
@@ -228,92 +273,26 @@
        "k": "資料日期",
        "v": "2026-12-08"
       }
-     ]
+     ],
+     "compare": {
+      "label": "今早",
+      "before": 4.968,
+      "beforeText": "4.968",
+      "diff": 0.0,
+      "diffText": "0.000",
+      "diffPct": 0.0,
+      "diffPctText": "+0.00%",
+      "dir": "flat",
+      "text": "與今早相同，沒有變動。"
+     }
     }
    ],
    "subtitle": "台銀今日尚未掛牌（或今日無掛牌），以下是最近一次掛牌的牌價。"
   },
   {
-   "type": "quotes",
-   "id": "tw",
-   "title": "台股開盤狀況",
-   "items": [
-    {
-     "id": "twii",
-     "name": "台股加權指數",
-     "status": "ok",
-     "currency": "TWD",
-     "unit": "點",
-     "priceLabel": "指數",
-     "price": 38602.0,
-     "priceText": "38,602.00",
-     "change": -374.81,
-     "changeText": "-374.81",
-     "changePct": -0.9616,
-     "changePctText": "-0.96%",
-     "dir": "down",
-     "date": "2026-12-09",
-     "text": "台股加權指數 38,602.00 下跌（-0.96%）",
-     "extra": [
-      {
-       "k": "報價時間",
-       "v": "09:30:10"
-      }
-     ]
-    },
-    {
-     "id": "tw2330",
-     "name": "台積電 2330",
-     "status": "ok",
-     "currency": "TWD",
-     "unit": "元",
-     "priceLabel": "成交價",
-     "price": 2117.5,
-     "priceText": "2,118",
-     "change": -12.5,
-     "changeText": "-12",
-     "changePct": -0.5869,
-     "changePctText": "-0.59%",
-     "dir": "down",
-     "date": "2026-12-09",
-     "text": "台積電 2330 2,118 下跌（-0.59%）",
-     "extra": [
-      {
-       "k": "報價時間",
-       "v": "09:30:00"
-      }
-     ]
-    },
-    {
-     "id": "tw00646",
-     "name": "元大 S&P500 00646",
-     "status": "ok",
-     "currency": "TWD",
-     "unit": "元",
-     "priceLabel": "成交價",
-     "price": 75.225,
-     "priceText": "75.22",
-     "change": -0.175,
-     "changeText": "-0.17",
-     "changePct": -0.2321,
-     "changePctText": "-0.23%",
-     "dir": "down",
-     "date": "2026-12-09",
-     "text": "元大 S&P500 00646 75.22 下跌（-0.23%）",
-     "extra": [
-      {
-       "k": "報價時間",
-       "v": "09:29:59"
-      }
-     ]
-    }
-   ],
-   "subtitle": "台股盤中即時報價。"
-  },
-  {
    "type": "notes",
    "id": "observations",
-   "title": "今日觀察",
+   "title": "盤中觀察",
    "subtitle": "以下每一句都是依固定規則自動產生的客觀描述，不是投資建議。",
    "items": [
     {
@@ -344,12 +323,12 @@
     {
      "level": "down",
      "id": "btc",
-     "text": "比特幣 位於 52 週區間第 10 百分位，接近一年來的低點（區間 43,018 ～ 86,603）。"
+     "text": "比特幣 位於 52 週區間第 9 百分位，接近一年來的低點（區間 43,018 ～ 86,603）。"
     },
     {
      "level": "down",
      "id": "btc",
-     "text": "比特幣 的 RSI(14) 為 22.4，進入一般所稱的超賣區（30 以下）。這只是指標描述，不代表該買。"
+     "text": "比特幣 的 RSI(14) 為 22.0，進入一般所稱的超賣區（30 以下）。這只是指標描述，不代表該買。"
     },
     {
      "level": "up",
@@ -365,15 +344,15 @@
   }
  ],
  "quoteSnapshot": {
-  "gold_intl": 3780.0,
-  "twii": 38602.0,
+  "gold_intl": 3794.7,
+  "twii": 38441.23,
   "tw2330": 2117.5,
-  "tw00646": 75.225,
-  "tw00679b": 26.275,
+  "tw00646": 75.2,
+  "tw00679b": 26.32,
   "nvda": 129.86,
   "gspc": 7257.08,
-  "btc": 47364.14,
-  "wti": 82.07,
+  "btc": 46899.32,
+  "wti": 82.08,
   "fx_usd": 33.04,
   "fx_cny": 4.968
  },
@@ -394,6 +373,6 @@
  "producedBy": {
   "host": "github-actions",
   "event": "workflow_dispatch",
-  "runId": "48205401230"
+  "runId": "48221394466"
  }
 }
