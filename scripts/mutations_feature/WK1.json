@@ -1,0 +1,82 @@
+[
+ {
+  "id": "F-WK1-01",
+  "desc": "Yahoo 合併的鍵改回日期：星期日與星期一兩根又會同時留在檔案裡",
+  "file": "scripts/analyze.py",
+  "old": "merged = merge_weekly(old_pts, new_pts, key=yahoo_week_key)",
+  "new": "merged = merge_weekly(old_pts, new_pts)",
+  "tests": ["scripts/test_analyze.py", "-k", "test_refetch_writes_one_bar_per_week_and_describes_real_weekdays"]
+ },
+ {
+  "id": "F-WK1-02",
+  "desc": "星期日的棒不往後挪一天：又被算成前一個 ISO 週",
+  "file": "scripts/analyze.py",
+  "old": "    return d + timedelta(days=1) if d.weekday() == 6 else d",
+  "new": "    return d",
+  "tests": ["scripts/test_analyze.py", "-k", "test_sunday_bar_belongs_to_the_week_that_starts_next_day"]
+ },
+ {
+  "id": "F-WK1-03",
+  "desc": "去掉幾根重複不記進 status：看不出檔案還沒自己修好",
+  "file": "scripts/analyze.py",
+  "old": "    if dropped:\n        entry[\"duplicateWeeksDropped\"] = dropped",
+  "new": "    if False:\n        entry[\"duplicateWeeksDropped\"] = dropped",
+  "tests": ["scripts/test_analyze.py", "-k", "test_skip_and_offline_paths_return_deduped_series_and_leave_file_alone"]
+ },
+ {
+  "id": "F-WK1-04",
+  "desc": "讀舊檔時不去重：這週不必抓與 offline 的路回的還是帶重複的序列",
+  "file": "scripts/analyze.py",
+  "old": "    if kind != \"yahoo\":\n        return raw, 0",
+  "new": "    if True:\n        return raw, 0",
+  "tests": ["scripts/test_analyze.py", "-k", "test_long_points_dedupes_yahoo_only"]
+ },
+ {
+  "id": "F-WK1-05",
+  "desc": "相關矩陣的週對齊改回 ISO 週的星期一：星期日的棒落到前一週",
+  "file": "scripts/analyze.py",
+  "old": "    return {trading_week_monday(d): r for d, r in weekly_returns(points)}",
+  "new": "    return {monday_of(d): r for d, r in weekly_returns(points)}",
+  "tests": ["scripts/test_analyze.py", "-k", "test_correlation_alignment_puts_sunday_bar_in_next_weeks_slot"]
+ },
+ {
+  "id": "F-WK1-06",
+  "desc": "拆解的週對齊改回 ISO 週的星期一：星期日的棒蓋掉前一週那一根",
+  "file": "scripts/analyze.py",
+  "old": "        out[trading_week_monday(p[\"d\"])] = (p[\"d\"], v)",
+  "new": "        out[monday_of(p[\"d\"])] = (p[\"d\"], v)",
+  "tests": ["scripts/test_analyze.py", "-k", "test_decompose_alignment_puts_sunday_bar_in_next_weeks_slot"]
+ },
+ {
+  "id": "F-WK1-07",
+  "desc": "補抓判斷改回直接比日期：最後一根標星期日時那一週每天重抓",
+  "file": "scripts/analyze.py",
+  "old": "    if trading_week_day(existing_points[-1][\"d\"]) < due:",
+  "new": "    if last < due:",
+  "tests": ["scripts/test_analyze.py", "-k", "test_sunday_dated_last_bar_is_not_refetched_every_day"]
+ },
+ {
+  "id": "F-WK1-08",
+  "desc": "去重改成留日期較早的那一根：留下星期日、丟掉星期一",
+  "file": "scripts/analyze.py",
+  "old": "    return merge_weekly(sorted(points or [], key=lambda p: p[\"d\"]), None, key=yahoo_week_key)",
+  "new": "    return merge_weekly(sorted(points or [], key=lambda p: p[\"d\"], reverse=True), None, key=yahoo_week_key)",
+  "tests": ["scripts/test_analyze.py", "-k", "test_dedupe_keeps_monday_of_each_pair_and_keeps_lone_sunday"]
+ },
+ {
+  "id": "F-WK1-09",
+  "desc": "risk.json 的 notes 不寫修正重複週那一句",
+  "file": "scripts/analyze.py",
+  "old": "               WEEK_DEDUPE_NOTE,\n",
+  "new": "",
+  "tests": ["scripts/test_analyze.py", "-k", "test_offline_run_uses_deduped_series_and_says_so_in_notes"]
+ },
+ {
+  "id": "F-WK1-10",
+  "desc": "檔頭 barsStartOn 改回只寫這一批多半是星期幾",
+  "file": "scripts/analyze.py",
+  "old": "                \"barsStartOn\": describe_bar_weekdays(merged),",
+  "new": "                \"barsStartOn\": info.get(\"dominantWeekday\"),",
+  "tests": ["scripts/test_analyze.py", "-k", "test_refetch_writes_one_bar_per_week_and_describes_real_weekdays"]
+ }
+]
