@@ -69,7 +69,7 @@ hook 記成暫停之後（任何擋下、程式判定的停止條件、你寄了
 
 批准 → 施工。要改 → 改完再審，最多兩輪。升級、或兩輪不過 → 停（條件 2 或 7）。結論是 hook 記的，不要自己轉述成別的。
 
-**4. 施工**　worktree：`git worktree add --no-track -b feat/stop<階段> .claude/worktrees/stop<階段> origin/main`。離線測試先綠 → 突變對照（每條規則都要有「改壞→紅」；清單在 `scripts/mutations/`）→ 截圖 → 文件與 CHANGELOG 三段式 → 逐檔 `git add` → commit → 標籤 `stop<階段>` → 推分支與標籤。
+**4. 施工**　worktree：`git worktree add --no-track -b feat/stop<階段> .claude/worktrees/stop<階段> origin/main`。離線測試先綠 → 突變對照（每條規則都要有「改壞→紅」；清單在 `scripts/mutations/`，新增的功能類突變寫進 `scripts/mutations_feature/<段>.json`）→ 截圖 → 文件與 CHANGELOG 三段式 → 逐檔 `git add` → commit → 標籤 `stop<階段>` → 推分支與標籤。
 
 **4b. 第三方**（P2）　照同資料夾的 [pr-steps.md](pr-steps.md)：推上去之後驗收機（GitHub 的電腦）會重跑全套；開 PR 給 Codex 審；意見逐條回覆進 `.autopilot/runs/<階段>/03_第三方審查.md`（採納並修／不採納＋理由），不在 PR 上回。Codex 逾時或不能用＝「外部審查未完成」：寄 `--kind stop`，等 David 手打「免外部審查 <階段>」或之後「繼續」。驗收機本身（`.github/workflows/`、`scripts/verify_ci.py`、`scripts/mutations/`、`AGENTS.md`）自動駕駛期間寫入與推送都會被擋；要改只能在一般模式做，而且要 David 手打「驗收機變更 <階段>」那個 commit 才能用驗收機的綠。
 
