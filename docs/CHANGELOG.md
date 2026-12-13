@@ -801,7 +801,7 @@ Yahoo 在 2026-09～10 把幾個標的的週起點標成星期日，後來又回
   - Yahoo 的合併改用交易週當鍵（`merge_weekly(old, new, key=yahoo_week_key)`），新的蓋舊的；`merge_weekly` 本身的行為不變。
   - 自我修復：`dedupe_yahoo_weeks`（同一個交易週留日期較晚的那一根；只有星期日的照留）與 `long_points`（讀舊檔的唯一入口，Yahoo 的先去重、匯率原樣）。`update_long_history` 一進來就去重，所以「這週不必抓」、`--offline`、`--dry-run`、`--only` 這幾條提早回傳的路回的也是每週一根；抓取失敗時退回舊檔、試算清單讀公開序列這兩處也走 `long_points`。這三條路都不寫檔；檔案在下一次每週重抓時改寫成每週一根。
   - `status.json` 的 `longHistory[<id>]` 多一個 `duplicateWeeksDropped`（這一輪讀檔時去掉幾根；0 就不寫這一欄）。
-  - 檔頭的 `barsStartOn` 改寫檔案裡實際的星期幾分佈（`describe_bar_weekdays`，例如 `Mon（～2026-10-19）→ Sun（2026-10-25）→ Mon（2026-11-02～）`；換超過 6 段只寫各幾根）。`status.json` 那一欄與「多半不是星期一」的警告照舊看這一批抓到的。
+  - 檔頭的 `barsStartOn` 改寫檔案裡實際的星期幾分佈（`describe_bar_weekdays`，例如 `Mon（～2026-10-19）→ Sun（2026-10-25）→ Mon（2026-11-02～）`；段數超過常數 `BAR_WEEKDAY_MAX_RUNS` 就只寫各幾根，數字只寫在 `docs/ANALYSIS.md` 5.1）。`status.json` 那一欄與「多半不是星期一」的警告照舊看這一批抓到的。
   - 相關矩陣（`returns_by_week`）與拆解、成本的週對齊（`week_map`）改用 `trading_week_monday`。之前標星期日的棒會落到前一週的格子：有隔天那一根時互相蓋掉，沒有時整週錯位。
   - `refetch_plan`：拿最後一根代表的那一週來比，標星期日的最後一根不再讓那一週每天重抓；補抓的起點照舊從實際的最後一根往前 21 天。
   - `risk.json`：`notes` 多一句固定的交代（`WEEK_DEDUPE_NOTE`），`method.weekDate` 補一句星期日的算法。
@@ -837,6 +837,12 @@ Yahoo 在 2026-09～10 把幾個標的的週起點標成星期日，後來又回
 
   人民幣拆解：施工前美元兌人民幣標星期日的棒被對到前一週（2026-09-14 那一週用到 09-20 的棒，依此類推），2026-10-19 那一週整週不見；施工後每一週都在、用對的棒。1 年視窗的起點從 2025-11-21 變成 2025-11-28，美元兌人民幣那一塊從 −6.30% 變成 −5.88%，殘差從 −0.11% 變成 −0.23%；3 年殘差從 0.40% 變成 1.02%。施工後 `status.json` 裡 6 個檔各有 `duplicateWeeksDropped: 4`，兩次都沒有錯誤與警告、結束碼 0。成本（00646 追蹤差等，`cost.json`）施工前後的數字逐項相同。
 - 上線後要看的：(1) 合併後第一個星期一 15:30 那一輪，6 個檔改寫成每週一根（各少 4 根）、`barsStartOn` 變成帶日期的那種寫法、`duplicateWeeksDropped` 消失；(2) 在那之前的每一輪 15:30，`risk.json` 的數字就已經是上表「施工後」那一欄的口徑。
+
+**第三包：Codex 第 1 輪的意見（留言 4903243050，P1，採納並修）**
+
+- 意見：檔頭 `barsStartOn` 的段數門檻 `BAR_WEEKDAY_MAX_RUNS`，文件另外寫了一份數字、沒有測試釘住兩邊相等；`test_describe_bar_weekdays` 只測少量分段與遠超過門檻的情況，常數改掉測試照樣綠。
+- 改了什麼：`scripts/analyze.py` 沒有動。`docs/ANALYSIS.md` 5.1 補上門檻那一句，文件裡只有那裡寫數字；本段「改了什麼」那一句改成只提常數的名字。`scripts/test_analyze.py` 的 `TestTradingWeek` 加 2 條（13 → 15）：`test_bar_weekday_runs_at_and_over_the_limit`（段數照常數算：少一段、剛好到門檻都逐段寫，多一段才改寫各幾根）與 `test_analysis_md_states_the_same_run_limit`（`docs/ANALYSIS.md` 寫的數字等於常數）。既有測試一條都沒改。`scripts/mutations_feature/WK1.json` 加 F-WK1-11（常數改成別的數字）與 F-WK1-12（「超過」改成「到了就算」），既有的 10 個一個字沒改。
+- 怎麼驗的：`TestTradingWeek` 15 條綠；F-WK1-01～12 與 F-MUT1-02 **全部紅**（各跑 1 條、紅 1 條）；錨點 625 個都剛好出現一次；全套（雲端 Python 3.13）1123 條 → 1125 條，瀏覽器那 17 組一樣跑不起來，其餘全綠、跳過 3 條。對照：只把常數改掉、不看文件那一條時，其餘測試全綠，所以釘住它的是文件那一條；這正是意見指出的洞。
 
 **怎麼退回**
 

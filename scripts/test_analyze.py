@@ -1729,6 +1729,38 @@ class TestTradingWeek(unittest.TestCase):
             flip.append({"d": (d0 + timedelta(days=7 * i + (1 if i % 2 else 0))).strftime("%Y-%m-%d")})
         self.assertEqual(A.describe_bar_weekdays(flip), "Mon 4 根、Tue 4 根")
 
+    def _alternating_runs(self, n):
+        """n 根週棒、每一根都跟前一根標在不同的星期幾（星期一、星期二輪流）：剛好 n 段。"""
+        d0 = A.parse_day("2026-01-05")
+        return [{"d": (d0 + timedelta(days=7 * i + (i % 2))).strftime("%Y-%m-%d")} for i in range(n)]
+
+    def test_bar_weekday_runs_at_and_over_the_limit(self):
+        """段數的門檻只有 BAR_WEEKDAY_MAX_RUNS 一份（Codex 第 1 輪 4903243050）：剛好到門檻還是逐段寫，多一段才改寫各幾根。
+        對照組：比較改成「到門檻就改寫」→ 紅。"""
+        n = A.BAR_WEEKDAY_MAX_RUNS
+        self.assertGreaterEqual(n, 2)
+        at = A.describe_bar_weekdays(self._alternating_runs(n))
+        parts = at.split("→")
+        self.assertEqual(len(parts), n)                                                        # 剛好到門檻：一段一段寫
+        self.assertEqual(parts[0], "Mon（～2026-01-05）")
+        self.assertTrue(parts[-1].endswith("～）"))
+        self.assertNotIn("根", at)
+        under = A.describe_bar_weekdays(self._alternating_runs(n - 1))
+        self.assertEqual(len(under.split("→")), n - 1)
+        over = A.describe_bar_weekdays(self._alternating_runs(n + 1))                          # 多一段：只寫各幾根
+        self.assertNotIn("→", over)
+        self.assertEqual(over, "Mon %d 根、Tue %d 根" % ((n + 2) // 2, (n + 1) // 2))             # n+1 根輪流：星期一不會比星期二少
+
+    def test_analysis_md_states_the_same_run_limit(self):
+        """docs/ANALYSIS.md 寫的段數跟 analyze.py 的常數相等（同一個門檻只有一份；文件有測試釘住）。對照組：常數改成別的數字 → 紅。"""
+        with io.open(os.path.join(ROOT, "docs", "ANALYSIS.md"), encoding="utf-8") as fh:
+            doc = fh.read()
+        rows = [l for l in doc.split("\n") if l.startswith("- 同一個交易週只留一根（WK1")]
+        self.assertEqual(len(rows), 1)
+        n = A.BAR_WEEKDAY_MAX_RUNS
+        self.assertIn("分佈最多寫 %d 段，超過 %d 段就只寫每個星期幾各幾根" % (n, n), rows[0])
+        self.assertEqual([int(x) for x in re.findall(r"(\d+) 段", rows[0])], [n, n])
+
     def _world_with_duplicated_gspc(self, w):
         fill_world(w)
         base = pts(start="2019-01-07", n=400)

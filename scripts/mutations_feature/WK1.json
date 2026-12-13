@@ -78,5 +78,21 @@
   "old": "                \"barsStartOn\": describe_bar_weekdays(merged),",
   "new": "                \"barsStartOn\": info.get(\"dominantWeekday\"),",
   "tests": ["scripts/test_analyze.py", "-k", "test_refetch_writes_one_bar_per_week_and_describes_real_weekdays"]
+ },
+ {
+  "id": "F-WK1-11",
+  "desc": "barsStartOn 的段數門檻改成別的數字（文件還寫原來的）",
+  "file": "scripts/analyze.py",
+  "old": "BAR_WEEKDAY_MAX_RUNS = 6",
+  "new": "BAR_WEEKDAY_MAX_RUNS = 7",
+  "tests": ["scripts/test_analyze.py", "-k", "test_analysis_md_states_the_same_run_limit"]
+ },
+ {
+  "id": "F-WK1-12",
+  "desc": "段數剛好到門檻就改寫各幾根（應該是超過才改）",
+  "file": "scripts/analyze.py",
+  "old": "    if len(runs) > BAR_WEEKDAY_MAX_RUNS:",
+  "new": "    if len(runs) >= BAR_WEEKDAY_MAX_RUNS:",
+  "tests": ["scripts/test_analyze.py", "-k", "test_bar_weekday_runs_at_and_over_the_limit"]
  }
 ]
