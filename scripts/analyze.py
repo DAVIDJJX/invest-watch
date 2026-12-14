@@ -82,6 +82,7 @@ FX_LONG_ID = "fx_usd"
 FX_LONG_START = "2006-01-01"            # FinMind TaiwanExchangeRate 的起點（A0 實測：USD 自 2006-01-03 有效）
 YAHOO_PERIOD1_MONDAY = 345600           # 1970-01-05 00:00 UTC（星期一）：Yahoo 的週會對齊 period1 的星期幾，所以不能用 0
 INCREMENTAL_LOOKBACK_DAYS = 21          # 補抓時往前多要三週，讓合併有重疊、不會漏
+WEEK_DEDUPE_NOTE = "2026-12 修正 Yahoo 週起點改變造成的重複週；之前的波動略為低估，相關係數也有小幅出入。"      # WK1：寫進 risk.json 的 notes
 WINDOWS_WEEKS = {"1y": 52, "5y": 260}
 MIN_COVERAGE = 0.9                      # 視窗內缺超過 10% 就資料不足
 CORR_WEEKS = 156                        # 3 年
@@ -201,6 +202,26 @@ def monday_of(s):
 def iso_week(s):
     y, w, _ = parse_day(s).isocalendar()
     return "%04d-W%02d" % (y, w)
+
+
+def trading_week_day(s):
+    """這一根週棒代表的那個交易週裡的一天：標星期日的往後挪一天，其他照舊。
+    Yahoo 在 2026-09～10 把幾個標的的週起點標成星期日；星期日的 ISO 週是「前一週」，但那一根代表的是隔天開始的那一週（WK1）。
+    匯率是台銀的營業日，沒有星期日，不受影響。"""
+    d = parse_day(s)
+    return d + timedelta(days=1) if d.weekday() == 6 else d
+
+
+def trading_week_key(s):
+    """交易週的鍵（"2026-W41"）：星期日先加一天再取 ISO 週，所以 10-04（日）與 10-05（一）是同一週。"""
+    y, w, _ = trading_week_day(s).isocalendar()
+    return "%04d-W%02d" % (y, w)
+
+
+def trading_week_monday(s):
+    """交易週的星期一（date）：給相關矩陣與拆解的週對齊用；星期日的棒算隔天那一週。"""
+    d = trading_week_day(s)
+    return d - timedelta(days=d.weekday())
 
 
 def median(xs):
@@ -505,7 +526,8 @@ def save_long(aid, head, points, paths=None):
 
 
 def merge_weekly(old, new, key=None):
-    """以「哪一週」為鍵合併（Yahoo 用 d 本身；匯率用 ISO 週），新的蓋舊的、依日期排序。"""
+    """以「哪一週」為鍵合併（Yahoo 用交易週 yahoo_week_key；匯率用 ISO 週；不給就用 d 本身），新的蓋舊的、依日期排序。
+    同一邊裡同一個鍵有兩根時，留排在後面（日期較晚）的那一根。"""
     key = key or (lambda p: p["d"])
     table = {}
     for p in old or []:
@@ -513,6 +535,60 @@ def merge_weekly(old, new, key=None):
     for p in new or []:
         table[key(p)] = dict(p)
     return sorted(table.values(), key=lambda p: p["d"])
+
+
+def yahoo_week_key(p):
+    return trading_week_key(p["d"])
+
+
+def dedupe_yahoo_weeks(points):
+    """Yahoo 週線自我修復（WK1）：同一個交易週只留一根，留日期較晚的那一根（星期日與隔天星期一各一根時留星期一）。
+    只有星期日、沒有隔天那一根的棒不是重複，照留。"""
+    return merge_weekly(sorted(points or [], key=lambda p: p["d"]), None, key=yahoo_week_key)
+
+
+def long_points(kind, existing):
+    """存檔裡的 points；Yahoo 的先去重。回傳 (points, 去掉幾根)。分析一律從這裡拿舊檔，不直接讀 existing["points"]。"""
+    raw = (existing or {}).get("points") or []
+    if kind != "yahoo":
+        return raw, 0
+    pts = dedupe_yahoo_weeks(raw)
+    return pts, len(raw) - len(pts)
+
+
+BAR_WEEKDAY_MAX_RUNS = 6                 # 檔頭 barsStartOn 最多寫幾段；超過就只寫每個星期幾各幾根
+
+
+def describe_bar_weekdays(points):
+    """檔案裡的週棒實際標在星期幾（WK1：不再只寫抓到的那一批多半是星期幾）。
+    全部同一天 → "Mon"；中間換過 → "Mon（～2026-10-19）→ Sun（2026-10-25）→ Mon（2026-11-02～）"；
+    換太多次（超過 BAR_WEEKDAY_MAX_RUNS 段）→ 只寫各幾根，例如 "Mon 1400 根、Tue 5 根"。沒有棒 → None。"""
+    runs = []
+    for p in points or []:
+        wd = parse_day(p["d"]).strftime("%a")
+        if runs and runs[-1][0] == wd:
+            runs[-1][2] = p["d"]
+        else:
+            runs.append([wd, p["d"], p["d"]])
+    if not runs:
+        return None
+    if len(runs) == 1:
+        return runs[0][0]
+    if len(runs) > BAR_WEEKDAY_MAX_RUNS:
+        counts = {}
+        for p in points:
+            wd = parse_day(p["d"]).strftime("%a")
+            counts[wd] = counts.get(wd, 0) + 1
+        return "、".join("%s %d 根" % (wd, n) for wd, n in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])))
+    parts = []
+    for i, (wd, first, last) in enumerate(runs):
+        if i == 0:
+            parts.append("%s（～%s）" % (wd, last))
+        elif i == len(runs) - 1:
+            parts.append("%s（%s～）" % (wd, first))
+        else:
+            parts.append("%s（%s）" % (wd, first) if first == last else "%s（%s～%s）" % (wd, first, last))
+    return "→ ".join(parts)
 
 
 def last_completed_week_monday(today):
@@ -531,7 +607,7 @@ def refetch_plan(existing_points, today):
         return "full", None, "沒有長歷史，整段回補"
     last = parse_day(existing_points[-1]["d"])
     due = last_completed_week_monday(today)
-    if last < due:
+    if trading_week_day(existing_points[-1]["d"]) < due:      # WK1：標星期日的最後一根代表隔天那一週，不然那一週會每天重抓
         start = last - timedelta(days=INCREMENTAL_LOOKBACK_DAYS)
         return "incremental", start.strftime("%Y-%m-%d"), "最後一根 %s 早於最近一個完成週的週一 %s，補抓 %s 起" % (last, due, start)
     return "skip", None, "最後一根 %s 已是最近一個完成週（週一 %s），這週不必抓" % (last, due)
@@ -558,8 +634,11 @@ def update_long_history(target, f, now, status, only=None, offline=False, dry_ru
     """維護一個標的的 history-long。回傳這一項最後的 points（可能是舊的）。"""
     aid, a = target["id"], target["asset"]
     existing = load_long(aid, paths)
-    old_pts = (existing or {}).get("points") or []
+    # WK1：先去重再往下走——「這週不必抓」、offline、dry-run 這幾條提早回傳的路，回的也要是每週一根的序列
+    old_pts, dropped = long_points(target["kind"], existing)
     entry = {"points": len(old_pts), "lastDate": old_pts[-1]["d"] if old_pts else None, "action": None}
+    if dropped:
+        entry["duplicateWeeksDropped"] = dropped      # 檔案裡還有幾根重複的（下一次每週重抓寫檔之後就是 0、這一欄不再出現）
     status["longHistory"][aid] = entry
     if only and aid not in only:
         entry["action"] = "略過（--only）"
@@ -583,14 +662,14 @@ def update_long_history(target, f, now, status, only=None, offline=False, dry_ru
         return old_pts
     if target["kind"] == "yahoo":
         new_pts, info = fetch_yahoo_weekly(f, target["symbol"], p1, int(now.timestamp()), now_epoch=now.timestamp())
-        merged = merge_weekly(old_pts, new_pts)
+        merged = merge_weekly(old_pts, new_pts, key=yahoo_week_key)
         head = {"id": aid, "name": a["name"], "symbol": target["symbol"], "interval": "1wk", "source": "yahoo",
                 "sourceLabel": "Yahoo Finance chart API（週線）", "currency": a.get("currency"), "unit": a.get("unit"),
                 "dateSourceNote": DATE_SOURCE_NOTES["yahoo-week"],
                 "note": "只收已完成的週（起始＋7 天 ≤ 抓取當下）；存檔最後一根早於最近一個完成週的週一才補抓（每週一次）。"
                         "period1 用 1970-01-05（星期一）：Yahoo 把週的起點對齊 period1 的星期幾，用 0 會讓 ^GSPC 變成週四起的週；"
                         "所以只回 1970 以後（Yahoo 對 ^GSPC 其實從 1927 就有，分析用不到更早）。",
-                "barsStartOn": info.get("dominantWeekday"),
+                "barsStartOn": describe_bar_weekdays(merged),
                 "firstTradeDateAtYahoo": info.get("firstTradeDate")}
         if a["id"] == "tw00679b":
             head["note"] += " 00679B 只有 2017-01 起，10 年視窗要到 2027-01 才夠。"
@@ -679,8 +758,8 @@ def current_drawdown(points):
 
 
 def returns_by_week(points):
-    """{該週的星期一: r}，給相關矩陣用的 ISO 週對齊。"""
-    return {monday_of(d): r for d, r in weekly_returns(points)}
+    """{該週的星期一: r}，給相關矩陣用的 ISO 週對齊；標星期日的棒算隔天那一週（WK1）。"""
+    return {trading_week_monday(d): r for d, r in weekly_returns(points)}
 
 
 def correlation_matrix(series, weeks=CORR_WEEKS, min_overlap=CORR_MIN_OVERLAP):
@@ -846,7 +925,7 @@ def build_risk(series, assets_by_id, now, trend_assets=None, paths=None):
                "maxDrawdown": "整段可用區間（各檔起點不同）從歷史高點到之後最低點的跌幅；recoveredDate 是之後首次回到高點的那一週",
                "currentDrawdown": "最後一根完成週棒距整段歷史高點的跌幅",
                "correlation": "皮爾森相關，週報酬、ISO 週對齊、成對可用（每一對各自取兩邊都有的最近 156 週），重疊不到 100 週寫資料不足",
-               "weekDate": "週棒的日期是該週第一個交易日（Yahoo）或該週最後一個營業日（匯率）；對齊一律用 ISO 週",
+               "weekDate": "週棒的日期是該週第一個交易日（Yahoo）或該週最後一個營業日（匯率）；對齊一律用 ISO 週，Yahoo 標星期日的週棒算隔天開始的那一週",
                "trend": TREND_NOTE,
            },
            "labels": LABEL_NOTES,
@@ -855,6 +934,7 @@ def build_risk(series, assets_by_id, now, trend_assets=None, paths=None):
                "幣別混用：台股與匯率是台幣、美股與商品是美元、比特幣是美元計價；相關係數是各自幣別的報酬，不含匯率換算。",
                "這裡只有事實與資料標籤，沒有任何判斷。",
                "趨勢（trend）用的是日線，不是週線；價格報酬、不含息。每個標的都有一筆，跟有沒有週線長歷史無關。",
+               WEEK_DEDUPE_NOTE,
            ],
            "assets": {}, "correlation": None, "problems": []}
     trend_problems = []
@@ -1113,7 +1193,7 @@ def decompose_cny(p_cny, p_usd, p_usdcny):
 # ==========================================================================
 
 def week_map(points, value=None):
-    """{該週星期一(date): (d, value)}；value 預設取 c（匯率給 fx_mid 才會用中價）。"""
+    """{該週星期一(date): (d, value)}；value 預設取 c（匯率給 fx_mid 才會用中價）。標星期日的棒算隔天那一週（WK1）。"""
     out = {}
     for p in points:
         if p.get("c") is None:
@@ -1121,7 +1201,7 @@ def week_map(points, value=None):
         v = value(p) if value else p["c"]
         if v is None:
             continue
-        out[monday_of(p["d"])] = (p["d"], v)
+        out[trading_week_monday(p["d"])] = (p["d"], v)
     return out
 
 
@@ -1604,9 +1684,9 @@ def build_adhoc(symbol, asset_class, expense_ratio, pts, info, currency, unit_no
         if (t.get("symbol") or "").upper() == symbol.upper():
             same.append(t["id"])
             continue
-        old = load_long(t["id"], paths)
-        if old and old.get("points"):
-            public[t["id"]] = old["points"]
+        old_pts, _dropped = long_points(t["kind"], load_long(t["id"], paths))
+        if old_pts:
+            public[t["id"]] = old_pts
     rets = weekly_returns(pts)
     first, last = pts[0]["d"], pts[-1]["d"]
     young = parse_day(first) > now.date() - timedelta(days=3 * 365)
@@ -2041,10 +2121,10 @@ def run(slot, offline=False, dry_run=False, only=None, now=None, paths=None):
                 status["errors"].append("history-long %s：%s" % (t["id"], sanitize(e)))
                 status["longHistory"][t["id"]]["action"] = "失敗：%s" % sanitize(e)
                 print("[%s] 失敗：%s" % (t["id"], sanitize(e)))
-                old = load_long(t["id"], paths)
-                if old and old.get("points"):
-                    series[t["id"]] = old["points"]
-                    status["warnings"].append("history-long %s 這次沒更新，風險用的是到 %s 的舊檔" % (t["id"], old["points"][-1]["d"]))
+                old_pts, _dropped = long_points(t["kind"], load_long(t["id"], paths))
+                if old_pts:
+                    series[t["id"]] = old_pts
+                    status["warnings"].append("history-long %s 這次沒更新，風險用的是到 %s 的舊檔" % (t["id"], old_pts[-1]["d"]))
         if f is not None:
             status["requests"] = f.count
         if dry_run:

@@ -1533,6 +1533,289 @@ class TestAdhoc(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.out, "status.json")))
 
 
+# --------------------------------------------------------------------------
+# WK1：Yahoo 週線同一個交易週只留一根（星期日的棒算隔天開始的那一週）
+# --------------------------------------------------------------------------
+
+def sunday_dup_points():
+    """照 2026-09～10 檔案裡的樣子做的合成序列：前面四根星期一；接著四個星期各有「星期日＋隔天星期一」兩根同值；
+    再一根只有星期日（隔天那一根沒有進檔）；最後兩根又回到星期一。一共 15 根、代表 11 個交易週。"""
+    rows = [("2026-08-31", 100.0), ("2026-09-07", 102.0), ("2026-09-14", 101.0), ("2026-09-21", 104.0),
+            ("2026-09-27", 103.0), ("2026-09-28", 103.0), ("2026-10-04", 106.0), ("2026-10-05", 106.0),
+            ("2026-10-11", 105.0), ("2026-10-12", 105.0), ("2026-10-18", 108.0), ("2026-10-19", 108.0),
+            ("2026-10-25", 107.0), ("2026-11-02", 110.0), ("2026-11-09", 109.0)]
+    return [{"d": d, "c": c, "dateSource": "yahoo-week"} for d, c in rows]
+
+
+WK1_CLEAN_DAYS = ["2026-08-31", "2026-09-07", "2026-09-14", "2026-09-21", "2026-09-28", "2026-10-05",
+                  "2026-10-12", "2026-10-19", "2026-10-25", "2026-11-02", "2026-11-09"]
+WK1_TARGET = {"id": "gspc", "kind": "yahoo", "symbol": "^GSPC", "asset": {"id": "gspc", "name": "S&P 500", "currency": "USD", "unit": "點"}}
+
+
+class TestTradingWeek(unittest.TestCase):
+    def test_sunday_bar_belongs_to_the_week_that_starts_next_day(self):
+        self.assertEqual(A.parse_day("2026-10-04").weekday(), 6)                               # 真的是星期日
+        self.assertNotEqual(A.iso_week("2026-10-04"), A.iso_week("2026-10-05"))                # ISO 週把它算成前一週
+        self.assertEqual(A.trading_week_key("2026-10-04"), A.trading_week_key("2026-10-05"))   # 交易週是同一週
+        self.assertEqual(A.trading_week_key("2026-10-04"), "2026-W41")
+        self.assertEqual(A.trading_week_key("2026-10-03"), "2026-W40")                         # 星期六不動
+        self.assertEqual(A.trading_week_key("2026-10-09"), "2026-W41")                         # 星期五不動
+        self.assertEqual(A.trading_week_key("2025-12-28"), "2026-W01")                         # 跨年：星期日跟隔天同一週
+        self.assertEqual(A.trading_week_monday("2026-10-25"), A.parse_day("2026-10-26"))
+        self.assertEqual(A.trading_week_monday("2026-10-26"), A.parse_day("2026-10-26"))
+        self.assertEqual(A.trading_week_monday("2026-10-30"), A.parse_day("2026-10-26"))
+        self.assertEqual(A.yahoo_week_key({"d": "2026-10-04", "c": 1}), "2026-W41")
+
+    def test_yahoo_merge_keeps_one_bar_per_trading_week_and_prefers_new(self):
+        old = [{"d": "2026-09-28", "c": 103.0}, {"d": "2026-10-05", "c": 106.0}]
+        new = [{"d": "2026-10-04", "c": 206.0}, {"d": "2026-10-11", "c": 205.0}]                # 新抓到的標在星期日
+        m = A.merge_weekly(old, new, key=A.yahoo_week_key)
+        self.assertEqual([(p["d"], p["c"]) for p in m], [("2026-09-28", 103.0), ("2026-10-04", 206.0), ("2026-10-11", 205.0)])
+        old = [{"d": "2026-10-04", "c": 106.0}]                                                # 反過來：舊的是星期日、新的是星期一
+        new = [{"d": "2026-10-05", "c": 206.0}]
+        m = A.merge_weekly(old, new, key=A.yahoo_week_key)
+        self.assertEqual([(p["d"], p["c"]) for p in m], [("2026-10-05", 206.0)])
+        new = [{"d": "2026-10-04", "c": 206.0}, {"d": "2026-10-05", "c": 207.0}]                # 同一批裡兩根都有：留日期晚的
+        m = A.merge_weekly([], new, key=A.yahoo_week_key)
+        self.assertEqual([(p["d"], p["c"]) for p in m], [("2026-10-05", 207.0)])
+        # 不給 key 的舊行為不變：以日期為鍵，兩根都留
+        self.assertEqual(len(A.merge_weekly([{"d": "2026-10-04", "c": 1}], [{"d": "2026-10-05", "c": 2}])), 2)
+
+    def test_dedupe_keeps_monday_of_each_pair_and_keeps_lone_sunday(self):
+        raw = sunday_dup_points()
+        out = A.dedupe_yahoo_weeks(raw)
+        self.assertEqual([p["d"] for p in out], WK1_CLEAN_DAYS)                                # 四對各留星期一；10-25 只有星期日，照留
+        self.assertEqual(len(raw) - len(out), 4)
+        keys = [A.trading_week_key(p["d"]) for p in out]
+        self.assertEqual(len(keys), len(set(keys)))                                            # 每個交易週一根
+        self.assertEqual(A.dedupe_yahoo_weeks(out), out)                                       # 再跑一次不變
+        self.assertEqual(A.dedupe_yahoo_weeks(list(reversed(raw))), out)                       # 輸入順序亂了也一樣
+        self.assertEqual(A.dedupe_yahoo_weeks(None), [])
+        self.assertEqual(len(raw), 15)                                                         # 不改到傳進來的那一份
+
+    def test_long_points_dedupes_yahoo_only(self):
+        raw = sunday_dup_points()
+        got, dropped = A.long_points("yahoo", {"points": raw})
+        self.assertEqual(([p["d"] for p in got], dropped), (WK1_CLEAN_DAYS, 4))
+        got, dropped = A.long_points("finmind", {"points": raw})                               # 匯率是台銀營業日，不走這一條
+        self.assertEqual((len(got), dropped), (15, 0))
+        self.assertEqual(A.long_points("yahoo", None), ([], 0))
+        self.assertEqual(A.long_points("yahoo", {"points": []}), ([], 0))
+
+    def test_skip_and_offline_paths_return_deduped_series_and_leave_file_alone(self):
+        """「這週不必抓」與 offline 都是提早回傳的路：回的要是每週一根，status 記下去掉幾根，檔案不重寫。"""
+        w = World()
+        try:
+            w.write("history-long/gspc.json", {"id": "gspc", "barsStartOn": "Mon", "points": sunday_dup_points()})
+            path = os.path.join(w.data, "history-long", "gspc.json")
+            with io.open(path, "rb") as fh:
+                before = fh.read()
+            status = {"longHistory": {}, "warnings": []}
+            now = datetime(2026, 11, 17, 15, 30, tzinfo=A.TPE)                                 # 星期二；最後一根 11-09 就是最近一個完成週
+            got = A.update_long_history(WK1_TARGET, None, now, status, paths=w.paths)
+            self.assertEqual([p["d"] for p in got], WK1_CLEAN_DAYS)
+            entry = status["longHistory"]["gspc"]
+            self.assertIn("這週不必抓", entry["action"])
+            self.assertEqual(entry["points"], 11)
+            self.assertEqual(entry["duplicateWeeksDropped"], 4)
+            status = {"longHistory": {}, "warnings": []}
+            later = datetime(2026, 12, 1, 15, 30, tzinfo=A.TPE)                                # 該補抓的日子，但 offline
+            got = A.update_long_history(WK1_TARGET, None, later, status, offline=True, paths=w.paths)
+            self.assertEqual([p["d"] for p in got], WK1_CLEAN_DAYS)
+            self.assertIn("offline", status["longHistory"]["gspc"]["action"])
+            self.assertEqual(status["longHistory"]["gspc"]["duplicateWeeksDropped"], 4)
+            status = {"longHistory": {}, "warnings": []}
+            got = A.update_long_history(WK1_TARGET, None, later, status, dry_run=True, paths=w.paths)
+            self.assertEqual([p["d"] for p in got], WK1_CLEAN_DAYS)
+            with io.open(path, "rb") as fh:
+                self.assertEqual(fh.read(), before)                                            # 三條路都沒有寫檔
+            # 乾淨的檔案不會多出那一欄
+            w.write("history-long/gspc.json", {"id": "gspc", "points": pts(start="2026-08-31", n=11)})
+            status = {"longHistory": {}, "warnings": []}
+            A.update_long_history(WK1_TARGET, None, now, status, paths=w.paths)
+            self.assertNotIn("duplicateWeeksDropped", status["longHistory"]["gspc"])
+        finally:
+            w.close()
+
+    def test_refetch_writes_one_bar_per_week_and_describes_real_weekdays(self):
+        """每週重抓那一條路：新抓到的棒標在星期日，舊檔同一週標在星期一 → 合併後每週一根、留新的；檔頭寫實際的星期幾分佈。"""
+        w = World()
+        try:
+            old = [p for p in sunday_dup_points() if p["d"] <= "2026-10-19"]                   # 舊檔還帶著四根重複
+            w.write("history-long/gspc.json", {"id": "gspc", "barsStartOn": "Mon", "points": old})
+            asked = []
+
+            def fake_fetch(f, symbol, p1, p2, now_epoch=None):
+                asked.append(p1)
+                out = [{"d": "2026-10-11", "c": 205.0, "dateSource": "yahoo-week"},             # 跟舊檔 10-12 同一週
+                       {"d": "2026-10-18", "c": 208.5, "dateSource": "yahoo-week"},             # 跟舊檔 10-19 同一週
+                       {"d": "2026-10-25", "c": 207.0, "dateSource": "yahoo-week"}]             # 新的一週
+                return out, {"droppedInProgress": 1, "dominantWeekday": "Sun", "firstTradeDate": None}
+            orig = A.fetch_yahoo_weekly
+            A.fetch_yahoo_weekly = fake_fetch
+            try:
+                status = {"longHistory": {}, "warnings": []}
+                now = datetime(2026, 11, 2, 15, 30, tzinfo=A.TPE)                              # 星期一；最近一個完成週是 10-26 那一週
+                got = A.update_long_history(WK1_TARGET, None, now, status, paths=w.paths)
+            finally:
+                A.fetch_yahoo_weekly = orig
+            self.assertEqual(len(asked), 1)
+            want = [("2026-08-31", 100.0), ("2026-09-07", 102.0), ("2026-09-14", 101.0), ("2026-09-21", 104.0), ("2026-09-28", 103.0),
+                    ("2026-10-05", 106.0), ("2026-10-11", 205.0), ("2026-10-18", 208.5), ("2026-10-25", 207.0)]
+            self.assertEqual([(p["d"], p["c"]) for p in got], want)
+            saved = w.read("history-long/gspc.json")
+            self.assertEqual([(p["d"], p["c"]) for p in saved["points"]], want)                # 寫進檔案的也是每週一根
+            keys = [A.trading_week_key(p["d"]) for p in saved["points"]]
+            self.assertEqual(len(keys), len(set(keys)))
+            self.assertEqual(saved["barsStartOn"], "Mon（～2026-10-05）→ Sun（2026-10-11～）")    # 不是只寫這一批的「Sun」
+            self.assertEqual(status["longHistory"]["gspc"]["points"], 9)
+            self.assertEqual(status["longHistory"]["gspc"]["duplicateWeeksDropped"], 4)        # 這一次進來時舊檔還有 4 根
+            self.assertEqual(A.long_points("yahoo", saved)[1], 0)                              # 寫完之後就沒有了
+        finally:
+            w.close()
+
+    def test_no_zero_weekly_return_left_after_dedupe(self):
+        raw = sunday_dup_points()
+        self.assertEqual(sum(1 for _, r in A.weekly_returns(raw) if r == 0), 4)                # 對照：重複的那四根就是四個 0 報酬
+        clean, _ = A.long_points("yahoo", {"points": raw})
+        rets = A.weekly_returns(clean)
+        self.assertEqual(len(rets), 10)
+        self.assertFalse([d for d, r in rets if r == 0])
+        with_zeros = A.annualized_vol(A.weekly_returns(raw), 10)["pct"]                        # 同一個 10 週視窗
+        without = A.annualized_vol(rets, 10)["pct"]
+        self.assertIsNotNone(without)
+        self.assertNotEqual(with_zeros, without)                                               # 多出來的 0 會改變波動的數字
+
+    def test_correlation_alignment_puts_sunday_bar_in_next_weeks_slot(self):
+        clean, _ = A.long_points("yahoo", {"points": sunday_dup_points()})
+        by_week = A.returns_by_week(clean)
+        self.assertEqual(len(by_week), 10)                                                     # 10 個報酬各占一週，沒有互相蓋掉
+        self.assertIn(A.parse_day("2026-10-26"), by_week)                                      # 10-25（日）那一根算 10-26 那一週
+        self.assertAlmostEqual(by_week[A.parse_day("2026-10-26")], 107.0 / 108.0 - 1, places=12)
+        self.assertAlmostEqual(by_week[A.parse_day("2026-10-19")], 108.0 / 105.0 - 1, places=12)
+        other = pts(start="2026-08-31", n=11, closes=[100.0, 102.0, 101.0, 104.0, 103.0, 106.0, 105.0, 108.0, 107.0, 110.0, 109.0])
+        self.assertEqual(sorted(by_week), sorted(A.returns_by_week(other)))                    # 跟全部標星期一的另一檔逐週對得上
+
+    def test_decompose_alignment_puts_sunday_bar_in_next_weeks_slot(self):
+        usdcny = [{"d": "2026-10-05", "c": 7.10}, {"d": "2026-10-12", "c": 7.11}, {"d": "2026-10-18", "c": 7.12}, {"d": "2026-10-26", "c": 7.13}]
+        wm = A.week_map(usdcny)
+        self.assertEqual(wm[A.parse_day("2026-10-12")], ("2026-10-12", 7.11))                  # 沒有被星期日那一根蓋掉
+        self.assertEqual(wm[A.parse_day("2026-10-19")], ("2026-10-18", 7.12))                  # 10-18（日）算 10-19 那一週
+        self.assertEqual(sorted(wm), [A.parse_day(d) for d in ("2026-10-05", "2026-10-12", "2026-10-19", "2026-10-26")])
+        friday = [{"d": "2026-10-23", "c": 4.5}]                                               # 匯率是星期五，照舊落在同一個 ISO 週
+        self.assertEqual(list(A.week_map(friday)), [A.parse_day("2026-10-19")])
+
+    def test_sunday_dated_last_bar_is_not_refetched_every_day(self):
+        """最後一根標 10-25（日）＝ 10-26 那一週。11-02～11-08 那一週它就是最近一個完成週，不該每天重抓。"""
+        last_sunday = [{"d": "2026-10-19", "c": 1}, {"d": "2026-10-25", "c": 2}]
+        for day in ("2026-11-02", "2026-11-03", "2026-11-06", "2026-11-08"):
+            self.assertEqual(A.refetch_plan(last_sunday, A.parse_day(day))[0], "skip", day)
+        mode, start, _ = A.refetch_plan(last_sunday, A.parse_day("2026-11-09"))                # 下一個星期一才抓
+        self.assertEqual((mode, start), ("incremental", "2026-10-04"))                         # 往前 21 天，從實際的最後一根算
+        self.assertEqual(A.refetch_plan(last_sunday, A.parse_day("2026-10-27"))[0], "skip")    # 那一週自己還沒走完之前也不抓
+        self.assertEqual(A.refetch_plan([{"d": "2026-10-19", "c": 1}], A.parse_day("2026-11-03"))[0], "incremental")   # 星期一的照舊
+
+    def test_describe_bar_weekdays(self):
+        self.assertIsNone(A.describe_bar_weekdays([]))
+        self.assertIsNone(A.describe_bar_weekdays(None))
+        self.assertEqual(A.describe_bar_weekdays(pts(start="2026-08-31", n=5)), "Mon")
+        clean, _ = A.long_points("yahoo", {"points": sunday_dup_points()})
+        self.assertEqual(A.describe_bar_weekdays(clean), "Mon（～2026-10-19）→ Sun（2026-10-25）→ Mon（2026-11-02～）")
+        two_sundays = [{"d": d} for d in ("2026-10-05", "2026-10-11", "2026-10-18", "2026-10-26")]
+        self.assertEqual(A.describe_bar_weekdays(two_sundays), "Mon（～2026-10-05）→ Sun（2026-10-11～2026-10-18）→ Mon（2026-10-26～）")
+        flip = []                                                                              # 換太多次：只寫各幾根
+        d0 = A.parse_day("2026-01-05")
+        for i in range(8):
+            flip.append({"d": (d0 + timedelta(days=7 * i + (1 if i % 2 else 0))).strftime("%Y-%m-%d")})
+        self.assertEqual(A.describe_bar_weekdays(flip), "Mon 4 根、Tue 4 根")
+
+    def _alternating_runs(self, n):
+        """n 根週棒、每一根都跟前一根標在不同的星期幾（星期一、星期二輪流）：剛好 n 段。"""
+        d0 = A.parse_day("2026-01-05")
+        return [{"d": (d0 + timedelta(days=7 * i + (i % 2))).strftime("%Y-%m-%d")} for i in range(n)]
+
+    def test_bar_weekday_runs_at_and_over_the_limit(self):
+        """段數的門檻只有 BAR_WEEKDAY_MAX_RUNS 一份（Codex 第 1 輪 4903243050）：剛好到門檻還是逐段寫，多一段才改寫各幾根。
+        對照組：比較改成「到門檻就改寫」→ 紅。"""
+        n = A.BAR_WEEKDAY_MAX_RUNS
+        self.assertGreaterEqual(n, 2)
+        at = A.describe_bar_weekdays(self._alternating_runs(n))
+        parts = at.split("→")
+        self.assertEqual(len(parts), n)                                                        # 剛好到門檻：一段一段寫
+        self.assertEqual(parts[0], "Mon（～2026-01-05）")
+        self.assertTrue(parts[-1].endswith("～）"))
+        self.assertNotIn("根", at)
+        under = A.describe_bar_weekdays(self._alternating_runs(n - 1))
+        self.assertEqual(len(under.split("→")), n - 1)
+        over = A.describe_bar_weekdays(self._alternating_runs(n + 1))                          # 多一段：只寫各幾根
+        self.assertNotIn("→", over)
+        self.assertEqual(over, "Mon %d 根、Tue %d 根" % ((n + 2) // 2, (n + 1) // 2))             # n+1 根輪流：星期一不會比星期二少
+
+    def test_analysis_md_states_the_same_run_limit(self):
+        """docs/ANALYSIS.md 寫的段數跟 analyze.py 的常數相等（同一個門檻只有一份；文件有測試釘住）。對照組：常數改成別的數字 → 紅。"""
+        with io.open(os.path.join(ROOT, "docs", "ANALYSIS.md"), encoding="utf-8") as fh:
+            doc = fh.read()
+        rows = [l for l in doc.split("\n") if l.startswith("- 同一個交易週只留一根（WK1")]
+        self.assertEqual(len(rows), 1)
+        n = A.BAR_WEEKDAY_MAX_RUNS
+        self.assertIn("分佈最多寫 %d 段，超過 %d 段就只寫每個星期幾各幾根" % (n, n), rows[0])
+        self.assertEqual([int(x) for x in re.findall(r"(\d+) 段", rows[0])], [n, n])
+
+    def _world_with_duplicated_gspc(self, w):
+        fill_world(w)
+        base = pts(start="2019-01-07", n=400)
+        dup = []
+        for i, p in enumerate(base):
+            if i in (380, 385, 390):                                                           # 三個星期各多一根「前一天星期日、同值」
+                sunday = (A.parse_day(p["d"]) - timedelta(days=1)).strftime("%Y-%m-%d")
+                dup.append({"d": sunday, "c": p["c"], "dateSource": "yahoo-week"})
+            dup.append(p)
+        w.write("history-long/gspc.json", {"id": "gspc", "points": dup})
+
+    def test_offline_run_uses_deduped_series_and_says_so_in_notes(self):
+        w = World()
+        try:
+            self._world_with_duplicated_gspc(w)
+            with redirect_stdout(io.StringIO()):
+                status, code = A.run("review", offline=True, now=NOW)
+            self.assertEqual(code, 0)
+            self.assertEqual(status["longHistory"]["gspc"]["duplicateWeeksDropped"], 3)
+            self.assertEqual(status["longHistory"]["gspc"]["points"], 400)
+            self.assertNotIn("duplicateWeeksDropped", status["longHistory"]["tw00646"])
+            risk = w.read("analysis/risk.json")
+            self.assertIn(A.WEEK_DEDUPE_NOTE, risk["notes"])
+            self.assertIn("重複週", A.WEEK_DEDUPE_NOTE)
+            self.assertIn("星期日", risk["method"]["weekDate"])
+            self.assertEqual(risk["correlation"]["matrix"]["gspc"]["tw00646"]["r"], 1.0)        # 去重之後跟沒重複的那一檔一模一樣
+            self.assertEqual(risk["assets"]["gspc"]["volatility"]["1y"]["pct"], risk["assets"]["tw00646"]["volatility"]["1y"]["pct"])
+            self.assertEqual(len(w.read("history-long/gspc.json")["points"]), 403)             # offline 不重寫檔案
+        finally:
+            w.close()
+
+    def test_fetch_failure_fallback_also_uses_deduped_old_file(self):
+        w = World()
+        try:
+            self._world_with_duplicated_gspc(w)
+            orig = A.update_long_history
+
+            def flaky(target, f, now, status, **kw):
+                if target["id"] == "gspc":
+                    status["longHistory"]["gspc"] = {"points": 0, "lastDate": None, "action": None}
+                    raise A.AnalyzeError("假的失敗")
+                return orig(target, f, now, status, **kw)
+            A.update_long_history = flaky
+            try:
+                with redirect_stdout(io.StringIO()):
+                    status, code = A.run("review", offline=True, now=NOW)
+            finally:
+                A.update_long_history = orig
+            self.assertTrue(any("gspc" in x and "舊檔" in x for x in status["warnings"]))
+            risk = w.read("analysis/risk.json")
+            self.assertEqual(risk["correlation"]["matrix"]["gspc"]["tw00646"]["r"], 1.0)
+        finally:
+            w.close()
+
+
 class TestMain(unittest.TestCase):
     def test_wrong_slot_does_nothing_and_returns_two(self):
         with redirect_stdout(io.StringIO()) as out:
