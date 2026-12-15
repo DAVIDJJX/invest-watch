@@ -1,6 +1,6 @@
 {
- "generatedAt": "2026-12-14T15:31:06+08:00",
- "lastRun": "2026-12-14T15:31:06+08:00",
+ "generatedAt": "2026-12-15T15:31:01+08:00",
+ "lastRun": "2026-12-15T15:31:01+08:00",
  "slot": "review",
  "ok": true,
  "mode": "live",
@@ -12,85 +12,80 @@
   "data/analysis/cost.json",
   "data/analysis/fx.json"
  ],
- "requests": 14,
+ "requests": 1,
  "longHistory": {
   "gold_intl": {
-   "points": 1376,
+   "points": 1372,
    "lastDate": "2026-12-07",
-   "action": "incremental：抓到 5 根（略過進行中 1 根），合併後 1376 根",
-   "barsStartOn": "Mon"
+   "action": "最後一根 2026-12-07 已是最近一個完成週（週一 2026-12-07），這週不必抓",
+   "duplicateWeeksDropped": 4
   },
   "twii": {
    "points": 1517,
    "lastDate": "2026-12-07",
-   "action": "incremental：抓到 5 根（略過進行中 1 根），合併後 1517 根",
-   "barsStartOn": "Mon"
+   "action": "最後一根 2026-12-07 已是最近一個完成週（週一 2026-12-07），這週不必抓"
   },
   "tw2330": {
    "points": 1406,
    "lastDate": "2026-12-07",
-   "action": "incremental：抓到 5 根（略過進行中 1 根），合併後 1406 根",
-   "barsStartOn": "Mon"
+   "action": "最後一根 2026-12-07 已是最近一個完成週（週一 2026-12-07），這週不必抓"
   },
   "tw00646": {
    "points": 575,
    "lastDate": "2026-12-07",
-   "action": "incremental：抓到 5 根（略過進行中 1 根），合併後 575 根",
-   "barsStartOn": "Mon"
+   "action": "最後一根 2026-12-07 已是最近一個完成週（週一 2026-12-07），這週不必抓"
   },
   "tw00679b": {
    "points": 518,
    "lastDate": "2026-12-07",
-   "action": "incremental：抓到 5 根（略過進行中 1 根），合併後 518 根",
-   "barsStartOn": "Mon"
+   "action": "最後一根 2026-12-07 已是最近一個完成週（週一 2026-12-07），這週不必抓"
   },
   "nvda": {
-   "points": 1460,
+   "points": 1456,
    "lastDate": "2026-12-07",
-   "action": "incremental：抓到 5 根（略過進行中 0 根），合併後 1460 根",
-   "barsStartOn": "Mon"
+   "action": "最後一根 2026-12-07 已是最近一個完成週（週一 2026-12-07），這週不必抓",
+   "duplicateWeeksDropped": 4
   },
   "gspc": {
-   "points": 2975,
+   "points": 2971,
    "lastDate": "2026-12-07",
-   "action": "incremental：抓到 5 根（略過進行中 0 根），合併後 2975 根",
-   "barsStartOn": "Mon"
+   "action": "最後一根 2026-12-07 已是最近一個完成週（週一 2026-12-07），這週不必抓",
+   "duplicateWeeksDropped": 4
   },
   "btc": {
    "points": 639,
    "lastDate": "2026-12-07",
-   "action": "incremental：抓到 5 根（略過進行中 1 根），合併後 639 根",
-   "barsStartOn": "Mon"
+   "action": "最後一根 2026-12-07 已是最近一個完成週（週一 2026-12-07），這週不必抓"
   },
   "wti": {
-   "points": 1377,
+   "points": 1373,
    "lastDate": "2026-12-07",
-   "action": "incremental：抓到 5 根（略過進行中 1 根），合併後 1377 根",
-   "barsStartOn": "Mon"
+   "action": "最後一根 2026-12-07 已是最近一個完成週（週一 2026-12-07），這週不必抓",
+   "duplicateWeeksDropped": 4
   },
   "fx_usd": {
    "points": 1082,
    "lastDate": "2026-12-11",
-   "action": "incremental：抓到 5 週，合併後 1082 週"
+   "action": "最後一根 2026-12-11 已是最近一個完成週（週一 2026-12-07），這週不必抓"
   },
   "fx_cny": {
    "points": 721,
    "lastDate": "2026-12-11",
-   "action": "incremental：抓到 5 週，合併後 721 週"
+   "action": "最後一根 2026-12-11 已是最近一個完成週（週一 2026-12-07），這週不必抓"
   },
   "sp500tr": {
-   "points": 2036,
+   "points": 2032,
    "lastDate": "2026-12-07",
-   "action": "incremental：抓到 5 根（略過進行中 0 根），合併後 2036 根",
-   "barsStartOn": "Mon"
+   "action": "最後一根 2026-12-07 已是最近一個完成週（週一 2026-12-07），這週不必抓",
+   "duplicateWeeksDropped": 4
   },
   "usdcny": {
-   "points": 1303,
+   "points": 1299,
    "lastDate": "2026-12-07",
-   "action": "incremental：抓到 5 根（略過進行中 1 根），合併後 1303 根",
-   "barsStartOn": "Mon"
+   "action": "最後一根 2026-12-07 已是最近一個完成週（週一 2026-12-07），這週不必抓",
+   "duplicateWeeksDropped": 4
   }
  },
  "note": "分析只在 review（15:30）那一輪跑；出錯不影響行情與報告。錯誤訊息不含機器名與路徑。",
- "finishedAt": "2026-12-14T15:31:27+08:00"
+ "finishedAt": "2026-12-15T15:31:03+08:00"
 }

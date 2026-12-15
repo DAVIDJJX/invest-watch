@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-14T15:31:06+08:00",
+ "generatedAt": "2026-12-15T15:31:01+08:00",
  "slot": "review",
  "labels": {
   "估算": "由公式或不同時點的資料推算出來的值，不是任何來源直接給的數字",
@@ -4011,12 +4011,12 @@
     "lastDate": "2026-10-28"
    },
    "gold_intl": {
-    "points": 330,
-    "lastDate": "2026-12-14"
+    "points": 331,
+    "lastDate": "2026-12-15"
    },
    "fx_usd": {
     "points": 400,
-    "lastDate": "2026-12-11",
+    "lastDate": "2026-12-14",
     "originNote": "原始出處：臺灣銀行牌告匯率（每日一筆，經 FinMind TaiwanExchangeRate 取得）"
    }
   }
@@ -5506,7 +5506,7 @@
     "lastBar": "2026-12-07"
    },
    "gspc": {
-    "bars": 2975,
+    "bars": 2971,
     "lastBar": "2026-12-07"
    },
    "fx_usd": {
@@ -5526,45 +5526,34 @@
   "windows": {
    "1y": {
     "weeks": 52,
-    "from": "2025-11-28",
+    "from": "2025-12-05",
     "through": "2026-12-11",
-    "rCnyTwdPct": 11.627,
-    "rUsdTwdPct": 5.414,
-    "rUsdCnyPct": -5.621,
-    "combinedPct": 11.692,
-    "residualPct": -0.065
+    "rCnyTwdPct": 12.081,
+    "rUsdTwdPct": 5.954,
+    "rUsdCnyPct": -5.562,
+    "combinedPct": 12.194,
+    "residualPct": -0.113
    },
    "3y": {
     "weeks": 156,
-    "from": "2023-11-24",
+    "from": "2023-12-01",
     "through": "2026-12-11",
-    "rCnyTwdPct": 12.183,
-    "rUsdTwdPct": 4.664,
-    "rUsdCnyPct": -5.702,
-    "combinedPct": 10.993,
-    "residualPct": 1.19
+    "rCnyTwdPct": 12.617,
+    "rUsdTwdPct": 5.18,
+    "rUsdCnyPct": -5.439,
+    "combinedPct": 11.229,
+    "residualPct": 1.387
    }
   },
   "summary52": {
    "n": 52,
-   "from": "2025-12-05",
+   "from": "2025-12-12",
    "through": "2026-12-11",
-   "medianPct": -0.004,
+   "medianPct": 0.007,
    "minPct": -0.496,
    "maxPct": 0.332
   },
   "weekly": [
-   {
-    "week": "2026-06-08",
-    "dCny": "2026-06-12",
-    "cnyTwdMid": 4.676,
-    "dUsd": "2026-06-12",
-    "usdTwdMid": 31.63,
-    "dUsdCny": "2026-06-08",
-    "usdCny": 6.7755,
-    "implied": 4.6683,
-    "residualPct": 0.165
-   },
    {
     "week": "2026-06-15",
     "dCny": "2026-06-18",
@@ -5714,10 +5703,10 @@
     "cnyTwdMid": 4.749,
     "dUsd": "2026-09-18",
     "usdTwdMid": 31.805,
-    "dUsdCny": "2026-09-20",
-    "usdCny": 6.7111,
-    "implied": 4.7392,
-    "residualPct": 0.208
+    "dUsdCny": "2026-09-14",
+    "usdCny": 6.7074,
+    "implied": 4.7418,
+    "residualPct": 0.152
    },
    {
     "week": "2026-09-21",
@@ -5725,10 +5714,10 @@
     "cnyTwdMid": 4.733,
     "dUsd": "2026-09-24",
     "usdTwdMid": 31.78,
-    "dUsdCny": "2026-09-27",
-    "usdCny": 6.7045,
-    "implied": 4.7401,
-    "residualPct": -0.15
+    "dUsdCny": "2026-09-21",
+    "usdCny": 6.7111,
+    "implied": 4.7354,
+    "residualPct": -0.051
    },
    {
     "week": "2026-09-28",
@@ -5736,10 +5725,10 @@
     "cnyTwdMid": 4.751,
     "dUsd": "2026-10-02",
     "usdTwdMid": 31.845,
-    "dUsdCny": "2026-10-04",
-    "usdCny": 6.7021,
-    "implied": 4.7515,
-    "residualPct": -0.01
+    "dUsdCny": "2026-09-28",
+    "usdCny": 6.7045,
+    "implied": 4.7498,
+    "residualPct": 0.025
    },
    {
     "week": "2026-10-05",
@@ -5747,10 +5736,10 @@
     "cnyTwdMid": 4.758,
     "dUsd": "2026-10-08",
     "usdTwdMid": 31.9,
-    "dUsdCny": "2026-10-11",
-    "usdCny": 6.6909,
-    "implied": 4.7677,
-    "residualPct": -0.203
+    "dUsdCny": "2026-10-05",
+    "usdCny": 6.7021,
+    "implied": 4.7597,
+    "residualPct": -0.036
    },
    {
     "week": "2026-10-12",
@@ -5758,10 +5747,21 @@
     "cnyTwdMid": 4.836,
     "dUsd": "2026-10-16",
     "usdTwdMid": 32.34,
+    "dUsdCny": "2026-10-12",
+    "usdCny": 6.6909,
+    "implied": 4.8334,
+    "residualPct": 0.053
+   },
+   {
+    "week": "2026-10-19",
+    "dCny": "2026-10-23",
+    "cnyTwdMid": 4.872,
+    "dUsd": "2026-10-23",
+    "usdTwdMid": 32.505,
     "dUsdCny": "2026-10-18",
     "usdCny": 6.6779,
-    "implied": 4.8428,
-    "residualPct": -0.141
+    "implied": 4.8675,
+    "residualPct": 0.091
    },
    {
     "week": "2026-10-26",
@@ -5851,7 +5851,7 @@
     "lastBar": "2026-12-11"
    },
    "usdcny": {
-    "bars": 1303,
+    "bars": 1299,
     "lastBar": "2026-12-07"
    }
   }
