@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-15T15:31:01+08:00",
+ "generatedAt": "2026-12-16T15:31:06+08:00",
  "slot": "review",
  "labels": {
   "估算": "由公式或不同時點的資料推算出來的值，不是任何來源直接給的數字",
@@ -50,18 +50,18 @@
    "label": "有對照",
    "originNote": "原始出處：臺灣銀行牌告匯率（每日一筆，經 FinMind TaiwanExchangeRate 取得）",
    "latest": {
-    "d": "2026-12-14",
-    "spotSell": 33.1,
+    "d": "2026-12-15",
+    "spotSell": 33.165,
     "dateSource": "finmind"
    },
    "percentiles": {
     "1y": {
-     "pct": 99.2,
+     "pct": 99.6,
      "n": 252,
-     "from": "2025-12-04",
-     "through": "2026-12-14",
-     "value": 33.1,
-     "valueDate": "2026-12-14",
+     "from": "2025-12-05",
+     "through": "2026-12-15",
+     "value": 33.165,
+     "valueDate": "2026-12-15",
      "low": 31.21,
      "lowDate": "2025-12-12",
      "high": 33.175,
@@ -69,12 +69,12 @@
      "window": "252 個交易日（日線）"
     },
     "5y": {
-     "pct": 98.9,
+     "pct": 100.0,
      "n": 260,
      "from": "2021-11-26",
      "through": "2026-12-11",
-     "value": 33.1,
-     "valueDate": "2026-12-14",
+     "value": 33.165,
+     "valueDate": "2026-12-15",
      "low": 27.66,
      "lowDate": "2022-01-14",
      "high": 33.15,
@@ -82,12 +82,12 @@
      "window": "260 週（週線）"
     },
     "10y": {
-     "pct": 99.4,
+     "pct": 100.0,
      "n": 520,
      "from": "2016-11-25",
      "through": "2026-12-11",
-     "value": 33.1,
-     "valueDate": "2026-12-14",
+     "value": 33.165,
+     "valueDate": "2026-12-15",
      "low": 27.66,
      "lowDate": "2021-06-11",
      "high": 33.15,
@@ -96,43 +96,43 @@
     }
    },
    "distance1y": {
-    "fromLowPct": 6.06,
-    "fromHighPct": -0.23
+    "fromLowPct": 6.26,
+    "fromHighPct": -0.03
    },
    "spreads": {
     "note": "網銀或大額換匯的優惠不在計算內",
     "label": "有對照",
     "spot": {
-     "d": "2026-12-14",
-     "buy": 33.0,
-     "sell": 33.1,
-     "spreadPct": 0.303
+     "d": "2026-12-15",
+     "buy": 33.065,
+     "sell": 33.165,
+     "spreadPct": 0.302
     },
     "spotSpread1y": {
      "n": 252,
-     "from": "2025-12-04",
-     "through": "2026-12-14",
+     "from": "2025-12-05",
+     "through": "2026-12-15",
      "medianPct": 0.315,
      "minPct": 0.302,
      "maxPct": 0.321
     },
     "cash": {
-     "d": "2026-12-14",
-     "buy": 32.65,
-     "sell": 33.32,
-     "spreadPct": 2.031
+     "d": "2026-12-15",
+     "buy": 32.715,
+     "sell": 33.385,
+     "spreadPct": 2.027
     },
     "cashVsSpot": {
-     "d": "2026-12-14",
-     "cashSell": 33.32,
-     "spotSell": 33.1,
-     "pct": 0.665
+     "d": "2026-12-15",
+     "cashSell": 33.385,
+     "spotSell": 33.165,
+     "pct": 0.663
     }
    },
    "rule": {
     "bucket": "> 80%",
     "ratioPct": 0,
-    "percentile5y": 98.9,
+    "percentile5y": 100.0,
     "label": "規則試算"
    }
   },
@@ -142,18 +142,18 @@
    "label": "有對照",
    "originNote": "原始出處：臺灣銀行牌告匯率（每日一筆，經 FinMind TaiwanExchangeRate 取得）",
    "latest": {
-    "d": "2026-12-14",
-    "spotSell": 4.965,
+    "d": "2026-12-15",
+    "spotSell": 4.964,
     "dateSource": "finmind"
    },
    "percentiles": {
     "1y": {
-     "pct": 93.7,
+     "pct": 93.3,
      "n": 252,
-     "from": "2025-12-04",
-     "through": "2026-12-14",
-     "value": 4.965,
-     "valueDate": "2026-12-14",
+     "from": "2025-12-05",
+     "through": "2026-12-15",
+     "value": 4.964,
+     "valueDate": "2026-12-15",
      "low": 4.437,
      "lowDate": "2025-12-08",
      "high": 4.987,
@@ -165,8 +165,8 @@
      "n": 260,
      "from": "2021-11-26",
      "through": "2026-12-11",
-     "value": 4.965,
-     "valueDate": "2026-12-14",
+     "value": 4.964,
+     "valueDate": "2026-12-15",
      "low": 4.063,
      "lowDate": "2025-07-04",
      "high": 4.979,
@@ -178,8 +178,8 @@
      "n": 520,
      "from": "2016-11-25",
      "through": "2026-12-11",
-     "value": 4.965,
-     "valueDate": "2026-12-14",
+     "value": 4.964,
+     "valueDate": "2026-12-15",
      "low": 4.063,
      "lowDate": "2025-07-04",
      "high": 4.979,
@@ -188,36 +188,36 @@
     }
    },
    "distance1y": {
-    "fromLowPct": 11.9,
-    "fromHighPct": -0.44
+    "fromLowPct": 11.88,
+    "fromHighPct": -0.46
    },
    "spreads": {
     "note": "網銀或大額換匯的優惠不在計算內",
     "label": "有對照",
     "spot": {
-     "d": "2026-12-14",
-     "buy": 4.915,
-     "sell": 4.965,
+     "d": "2026-12-15",
+     "buy": 4.914,
+     "sell": 4.964,
      "spreadPct": 1.012
     },
     "spotSpread1y": {
      "n": 252,
-     "from": "2025-12-04",
-     "through": "2026-12-14",
+     "from": "2025-12-05",
+     "through": "2026-12-15",
      "medianPct": 1.071,
      "minPct": 1.008,
      "maxPct": 1.133
     },
     "cash": {
-     "d": "2026-12-14",
-     "buy": 4.843,
-     "sell": 5.005,
-     "spreadPct": 3.29
+     "d": "2026-12-15",
+     "buy": 4.842,
+     "sell": 5.004,
+     "spreadPct": 3.291
     },
     "cashVsSpot": {
-     "d": "2026-12-14",
-     "cashSell": 5.005,
-     "spotSell": 4.965,
+     "d": "2026-12-15",
+     "cashSell": 5.004,
+     "spotSell": 4.964,
      "pct": 0.806
     }
    },
@@ -299,6 +299,6 @@
    "人民幣匯率受人民銀行每日中間價管理，政策影響大，依歷史資料訂的規則可靠度低於股票"
   ],
   "reused": true,
-  "reusedOn": "2026-12-15"
+  "reusedOn": "2026-12-16"
  }
 }
