@@ -1,10 +1,10 @@
 {
  "date": "2026-12-18",
- "slot": "morning",
- "slotLabel": "晨報（了解今天狀況）",
- "title": "晨報：了解今天狀況",
- "generatedAt": "2026-12-18T09:31:25+08:00",
- "generatedAtText": "2026-12-18 09:31",
+ "slot": "midmorning",
+ "slotLabel": "午前（盤中整理）",
+ "title": "午前：盤中整理",
+ "generatedAt": "2026-12-18T11:31:30+08:00",
+ "generatedAtText": "2026-12-18 11:31",
  "market": {
   "date": "2026-12-18",
   "twTradingDay": true,
@@ -30,84 +30,118 @@
  "sections": [
   {
    "type": "quotes",
-   "id": "intl",
-   "title": "隔夜美股與國際行情",
+   "id": "tw",
+   "title": "台股盤中",
    "items": [
     {
-     "id": "nvda",
-     "name": "NVIDIA",
+     "id": "twii",
+     "name": "台股加權指數",
      "status": "ok",
-     "currency": "USD",
-     "unit": "美元",
-     "priceLabel": "收盤價",
-     "price": 137.77,
-     "priceText": "137.77",
-     "change": 14.490001,
-     "changeText": "14.49",
-     "changePct": 11.7537,
-     "changePctText": "+11.75%",
-     "dir": "up",
-     "date": "2026-12-17",
-     "text": "NVIDIA 137.77 上漲（+11.75%）"
-    },
-    {
-     "id": "gspc",
-     "name": "S&P 500 指數",
-     "status": "ok",
-     "currency": "USD",
+     "currency": "TWD",
      "unit": "點",
      "priceLabel": "指數",
-     "price": 7196.6,
-     "priceText": "7,196.60",
-     "change": 222.519922,
-     "changeText": "222.52",
-     "changePct": 3.1907,
-     "changePctText": "+3.19%",
+     "price": 38537.65,
+     "priceText": "38,537.65",
+     "change": 270.42,
+     "changeText": "270.42",
+     "changePct": 0.7067,
+     "changePctText": "+0.71%",
      "dir": "up",
-     "date": "2026-12-17",
-     "text": "S&P 500 指數 7,196.60 上漲（+3.19%）"
-    },
-    {
-     "id": "btc",
-     "name": "比特幣",
-     "status": "ok",
-     "currency": "USD",
-     "unit": "美元",
-     "priceLabel": "現價",
-     "price": 45375.02,
-     "priceText": "45,375",
-     "change": -219.14,
-     "changeText": "-219",
-     "changePct": -0.4806,
-     "changePctText": "-0.48%",
-     "dir": "down",
      "date": "2026-12-18",
-     "text": "比特幣 45,375 下跌（-0.48%）"
+     "text": "台股加權指數 38,537.65 上漲（+0.71%）",
+     "extra": [
+      {
+       "k": "報價時間",
+       "v": "11:30:50"
+      }
+     ],
+     "compare": {
+      "label": "今早",
+      "before": 39024.08,
+      "beforeText": "39,024.08",
+      "diff": -486.4300000000003,
+      "diffText": "-486.43",
+      "diffPct": -1.246486784569938,
+      "diffPctText": "-1.25%",
+      "dir": "down",
+      "text": "與今早相比下跌 486.43（1.25%）"
+     }
     },
     {
-     "id": "wti",
-     "name": "WTI 原油",
+     "id": "tw2330",
+     "name": "台積電 2330",
      "status": "ok",
-     "currency": "USD",
-     "unit": "美元 / 桶",
-     "priceLabel": "近月期貨",
-     "price": 80.38,
-     "priceText": "80.38",
-     "change": 2.040004,
-     "changeText": "2.04",
-     "changePct": 2.604,
-     "changePctText": "+2.60%",
+     "currency": "TWD",
+     "unit": "元",
+     "priceLabel": "成交價",
+     "price": 2137.5,
+     "priceText": "2,138",
+     "change": 47.5,
+     "changeText": "48",
+     "changePct": 2.2727,
+     "changePctText": "+2.27%",
      "dir": "up",
-     "date": "2026-12-17",
-     "text": "WTI 原油 80.38 上漲（+2.60%）"
+     "date": "2026-12-18",
+     "text": "台積電 2330 2,138 上漲（+2.27%）",
+     "extra": [
+      {
+       "k": "報價時間",
+       "v": "11:30:40"
+      }
+     ],
+     "compare": {
+      "label": "今早",
+      "before": 2150.0,
+      "beforeText": "2,150",
+      "diff": -12.5,
+      "diffText": "-12",
+      "diffPct": -0.5813953488372093,
+      "diffPctText": "-0.58%",
+      "dir": "down",
+      "text": "與今早相比下跌 12（0.58%）"
+     }
+    },
+    {
+     "id": "tw00646",
+     "name": "元大 S&P500 00646",
+     "status": "ok",
+     "currency": "TWD",
+     "unit": "元",
+     "priceLabel": "成交價",
+     "price": 74.675,
+     "priceText": "74.67",
+     "change": 1.475,
+     "changeText": "1.48",
+     "changePct": 2.015,
+     "changePctText": "+2.02%",
+     "dir": "up",
+     "date": "2026-12-18",
+     "text": "元大 S&P500 00646 74.67 上漲（+2.02%）",
+     "extra": [
+      {
+       "k": "報價時間",
+       "v": "11:29:49"
+      }
+     ],
+     "compare": {
+      "label": "今早",
+      "before": 74.7,
+      "beforeText": "74.70",
+      "diff": -0.025000000000005684,
+      "diffText": "-0.03",
+      "diffPct": -0.03346720214190855,
+      "diffPctText": "-0.03%",
+      "dir": "down",
+      "text": "與今早相比下跌 0.03（0.03%）"
+     }
     }
    ],
-   "subtitle": "台灣早上看到的美股是前一個交易日的收盤；比特幣則是 24 小時連續交易。"
+   "subtitle": "台股盤中即時報價。　（已和今早的晨報做比較）"
   },
   {
    "type": "quotes",
    "id": "bot",
-   "title": "今早台銀金價與匯率掛牌",
+   "title": "金價與匯率",
    "items": [
     {
      "id": "gold_twd",
@@ -185,7 +219,18 @@
        "k": "資料日期",
        "v": "2026-12-17"
       }
-     ]
+     ],
+     "compare": {
+      "label": "今早",
+      "before": 33.17,
+      "beforeText": "33.170",
+      "diff": 0.0,
+      "diffText": "0.000",
+      "diffPct": 0.0,
+      "diffPctText": "+0.00%",
+      "dir": "flat",
+      "text": "與今早相同，沒有變動。"
+     }
     },
     {
      "id": "fx_cny",
@@ -228,74 +273,26 @@
        "k": "資料日期",
        "v": "2026-12-17"
       }
-     ]
+     ],
+     "compare": {
+      "label": "今早",
+      "before": 4.953,
+      "beforeText": "4.953",
+      "diff": 0.0,
+      "diffText": "0.000",
+      "diffPct": 0.0,
+      "diffPctText": "+0.00%",
+      "dir": "flat",
+      "text": "與今早相同，沒有變動。"
+     }
     }
    ],
    "subtitle": "台銀今日尚未掛牌（或今日無掛牌），以下是最近一次掛牌的牌價。"
   },
   {
-   "type": "quotes",
-   "id": "tw",
-   "title": "台股開盤狀況",
-   "items": [
-    {
-     "id": "twii",
-     "name": "台股加權指數",
-     "status": "ok",
-     "currency": "TWD",
-     "unit": "點",
-     "priceLabel": "指數",
-     "price": 39024.08,
-     "priceText": "39,024.08",
-     "change": 756.85,
-     "changeText": "756.85",
-     "changePct": 1.9778,
-     "changePctText": "+1.98%",
-     "dir": "up",
-     "date": "2026-12-18",
-     "text": "台股加權指數 39,024.08 上漲（+1.98%）"
-    },
-    {
-     "id": "tw2330",
-     "name": "台積電 2330",
-     "status": "ok",
-     "currency": "TWD",
-     "unit": "元",
-     "priceLabel": "成交價",
-     "price": 2150.0,
-     "priceText": "2,150",
-     "change": 60.0,
-     "changeText": "60",
-     "changePct": 2.8708,
-     "changePctText": "+2.87%",
-     "dir": "up",
-     "date": "2026-12-18",
-     "text": "台積電 2330 2,150 上漲（+2.87%）"
-    },
-    {
-     "id": "tw00646",
-     "name": "元大 S&P500 00646",
-     "status": "ok",
-     "currency": "TWD",
-     "unit": "元",
-     "priceLabel": "成交價",
-     "price": 74.7,
-     "priceText": "74.70",
-     "change": 1.5,
-     "changeText": "1.50",
-     "changePct": 2.0492,
-     "changePctText": "+2.05%",
-     "dir": "up",
-     "date": "2026-12-18",
-     "text": "元大 S&P500 00646 74.70 上漲（+2.05%）"
-    }
-   ],
-   "subtitle": "台股盤中即時報價。"
-  },
-  {
    "type": "notes",
    "id": "observations",
-   "title": "今日觀察",
+   "title": "盤中觀察",
    "subtitle": "以下每一句都是依固定規則自動產生的客觀描述，不是投資建議。",
    "items": [
     {
@@ -315,18 +312,8 @@
     },
     {
      "level": "up",
-     "id": "gold_intl",
-     "text": "國際金價（COMEX 近月期貨） 今天上漲 2.33%，變動幅度較大。"
-    },
-    {
-     "level": "up",
-     "id": "gold_intl",
-     "text": "國際金價（COMEX 近月期貨） 今天站上 20 日均線（均線 3,712.92，現價 3,723.60）。"
-    },
-    {
-     "level": "up",
      "id": "tw2330",
-     "text": "台積電 2330 今天上漲 2.87%，變動幅度較大。"
+     "text": "台積電 2330 今天上漲 2.27%，變動幅度較大。"
     },
     {
      "level": "down",
@@ -336,12 +323,12 @@
     {
      "level": "up",
      "id": "tw00646",
-     "text": "元大 S&P500 00646 今天上漲 2.05%，變動幅度較大。"
+     "text": "元大 S&P500 00646 今天上漲 2.02%，變動幅度較大。"
     },
     {
      "level": "down",
      "id": "tw00679b",
-     "text": "元大美債20年 00679B 今天跌破 20 日均線（均線 26.55，現價 26.44）。"
+     "text": "元大美債20年 00679B 今天跌破 20 日均線（均線 26.55，現價 26.45）。"
     },
     {
      "level": "up",
@@ -361,12 +348,17 @@
     {
      "level": "down",
      "id": "btc",
-     "text": "比特幣 位於 52 週區間第 5 百分位，接近一年來的低點（區間 43,018 ～ 86,603）。"
+     "text": "比特幣 位於 52 週區間第 3 百分位，接近一年來的低點（區間 43,018 ～ 86,603）。"
+    },
+    {
+     "level": "down",
+     "id": "btc",
+     "text": "比特幣 今天下跌 2.34%，變動幅度較大。"
     },
     {
      "level": "up",
      "id": "wti",
-     "text": "WTI 原油 今天上漲 2.60%，變動幅度較大。"
+     "text": "WTI 原油 今天上漲 3.01%，變動幅度較大。"
     },
     {
      "level": "up",
@@ -382,15 +374,15 @@
   }
  ],
  "quoteSnapshot": {
-  "gold_intl": 3723.6,
-  "twii": 39024.08,
-  "tw2330": 2150.0,
-  "tw00646": 74.7,
-  "tw00679b": 26.44,
+  "gold_intl": 3697.5,
+  "twii": 38537.65,
+  "tw2330": 2137.5,
+  "tw00646": 74.675,
+  "tw00679b": 26.455,
   "nvda": 137.77,
   "gspc": 7196.6,
-  "btc": 45375.02,
-  "wti": 80.38,
+  "btc": 44528.33,
+  "wti": 80.7,
   "fx_usd": 33.17,
   "fx_cny": 4.953
  },
@@ -411,6 +403,6 @@
  "producedBy": {
   "host": "github-actions",
   "event": "workflow_dispatch",
-  "runId": "50201697861"
+  "runId": "50217668453"
  }
 }
