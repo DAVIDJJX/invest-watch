@@ -785,6 +785,58 @@ git revert -m 1 <第二次合併的 commit> && git revert -m 1 3782bbe && git pu
 - 第一次合併（三個只讀的工具檔）：`git revert -m 1 3782bbe && git push`。沒有任何正式流程引用這三個檔，退回不影響抓取、排程與網站。
 - 標籤 `stopA0` 打在分支上第二次合併前的最後一個 commit（`git log --oneline stopA0 -1` 可查）。
 
+## 2026-12-20 · 停點 FS1 個股財報事實＋EPS 推算（雲端施工、接收模式）
+
+台股個股（目前只有台積電）的卡片多第五個面向「估值」，分析分頁多一段「財報」。**只列事實與標明「推算」的數字**：不加總、不打分，沒有任何進出的字眼、目標價或停損。數字只在雲端 15:30 那一輪由 `scripts/analyze.py` 向 FinMind 抓四個資料集算好，放在 `data/analysis/risk.json` 的 `fundamentals`；前端只讀，不新增任何檔或請求。排程、workflow、資料檔、`assets.json`、白名單一個字都沒動。
+
+**改了什麼**
+
+- `scripts/analyze.py`：新的一段 `fs_*` 與 `build_fundamentals`，`run()` 把結果放進 `risk["fundamentals"]`、方法說明放進 `risk["method"]["fundamentals"]`，抓不到的原因併進 risk.json 的 `problems` 與 status.json 的 `errors`。
+  - 哪些標的：資產類別是個股、id 是台股代號的才抓（`TaiwanStockPER`、`TaiwanStockFinancialStatements`、`TaiwanStockMonthRevenue`、`TaiwanStockBalanceSheet`，每個個股每輪 4 個請求，主機是白名單上本來就有的那一個）。每個標的一筆，`status` 四種：`ok`、`notApplicable`（不是個股）、`noSource`（個股但這一版沒有來源，例如美股個股）、`unavailable`（這一輪抓不到；不帶任何舊數字，只把推算紀錄原樣帶著）。
+  - 三個比率：現值、資料日期、近 5 年與近 10 年的百分位（視窗裡比現在低的日子佔幾 %，一樣的不算；來源寫 0 或空白的日子不算；涵蓋不到九成寫資料不足）。
+  - 估值的三態在這裡判：本益比的近 10 年百分位低於 `FS_PER_LOW_PCT`＝low、高於 `FS_PER_HIGH_PCT`＝high、其餘＝mid；門檻只有這一份，JSON 帶著 `thresholds`。
+  - 季報：最近 8 季的單季 EPS、營收、歸屬母公司淨利、淨利率（只收已結束的季末日）；近四季 EPS；ROE（近四季歸屬母公司淨利 ÷ 期初期末平均權益）。缺一季就寫資料不足。
+  - 月營收：最近 13 個月與年增率；月份只認 `revenue_year`／`revenue_month`（來源的 `date` 是次月 1 日）；還沒結束的月份不收。
+  - EPS 推算（`label` 是「推算」）：下一季營收＝已公布月份的實際值＋還沒公布的月份用已公布的最近 3 個月平均代入；淨利率取最近 4 季的最低／平均／最高；股數＝股本 ÷ 10，先回算最新一季的 EPS、跟公布的差超過 5% 就不推算；全年＝已公布各季＋還沒公布各季的推算。
+  - 推算對實際的紀錄 `forecastLog`：某一季的實際 EPS 公布後，把公布前最後一次推算的區間與實際值記一筆；只增不改、同一季不記第二次。`pendingForecasts` 是還沒公布的季最後一次的推算。
+  - `--offline` 不抓財報、沿用上一輪抓到的那一筆；`--dry-run` 只印會抓哪四個資料集。
+- `js/plain.js`：`ASPECTS.valuation` 從「A3 起才有」換成正式的：狀態詞「本益比偏低／中間／本益比偏高」、圖示用色點、附註「跟自己過去比」；`valuationRule`（規則句的門檻從 JSON 拿）、`valuationState`（三態照 JSON 的 `state.key`，不拿百分位比門檻）；五個白話模板 `ratio`、`epsTtm`、`roe`、`revenueYoy`、`epsForecast`（推算句一定寫「這是推算，不是公布的數字」）。
+- `js/card-analysis.js`：面向清單多 `valuation`（排最後；原本那一行不動，另加一行）、`valuationAspect`（純函式，只讀 `ctx.risk.fundamentals`）。細節列本益比、股價淨值比、殖利率、近四季 EPS、ROE、最新月營收年增、下一季與全年 EPS（後兩列的資料標籤是「推算」），並連到分析分頁。舊的分析檔還沒有財報那一塊時：個股寫資料不足與原因，其他類別不適用。
+- `js/analysis.js`、`analysis.html`：成本後面多一段 `#fundamentals`（比率表、單季 EPS 長條、季表、月營收表、推算的依據與「推算對實際」的紀錄；不適用的標的不列）；總覽表自動多一欄「估值」。
+- `js/glossary.js`：7 個新詞（本益比、股價淨值比、殖利率、EPS、ROE、月營收年增、推算）。
+- 五個頁面的 css/js 版本號 `20261109-1` → `20261220-1`（`scripts/bump_assets.py`）。`settings.html`、`records.html` 是要先給 David 看 diff 的檔，這次只有版本號那幾行；不換版本號的話，瀏覽器可能拿新的卡片程式配舊的白話層。
+- `scripts/mutations_feature/FS1.json`（新）：F-FS1-01～37。`MUT1.json`、`WK1.json` 與 `scripts/mutations/` 沒有動。
+- 文件：`docs/ANALYSIS.md` 新的 5.14、面向 1 與面向 4 各補一句、第 6 節表格的估值列與那一段說明、下一步；`README.md` 檔案結構三行與回滾表一列。
+
+**跟規格字面不同的地方**
+
+- **明細也放在 risk.json，沒有另開 `data/analysis/fundamentals.json`**。兩個原因：雲端的發布程式（保護檔）只提交清單上的分析檔，新檔不會被推上去；既有的測試釘住「首屏之後最多 5 個請求、展開卡片不再抓任何檔」。放進 risk.json 之後，規格「首屏請求數不得增加」自動成立，突變清單裡「首屏多抓明細檔」那一項也就沒有對象（請求數由 `test_dashboard_requests_js.py` 照舊釘住）。代價：退回時這一塊連同推算紀錄會在下一次 15:30 消失。
+- **真實數字沒有在施工時核對**。雲端施工的機器與驗收機都連不到 FinMind，測試全部用假資料（代號 9999、營收 300／400／500）。規格寫的「2330 的 2026 Q1～Q3 單季 EPS」留到合併後第一個 15:30 核對。
+- **狀態詞**寫「本益比偏低／本益比偏高」，「跟自己過去比」放在圖示旁的附註與規則句裡（狀態詞本身要短）。
+- 規格的「讀檔失敗當成資料不足」對應到這裡是「這一輪抓不到」：後端、卡片、分析頁各有一個突變。
+
+**既有測試的改動**（理由逐條；其他既有測試一條都沒改，既有突變一個都沒動、662 個錨點都剛好出現一次）
+
+1. `test_aspects.html`：面向的順序與個數四個 → 五個；台積電那張卡「不畫成本」的兩處，圖示從三個變四個（多估值）；資料標籤的檢查式多認「推算」；詞表與假的 risk.json 加估值。規格把估值排在最後。
+2. `test_aspects_js.py`：測試頁的題數 27 → 33；趨勢接線那一條切原始碼的終點改成估值那一段的開頭（`valuationAspect` 現在排在 `trendAspect` 與 `BUILDERS` 之間），其餘斷言不動。
+3. `test_analysis_page.html`：總覽表的表頭多「估值」、每列 7 → 8 格、細節跨 7 → 8 欄、「四個面向各一塊」→ 五個（指數的估值是不適用，不印規則）；假的 risk.json 加財報那一塊、測試頁多一個區塊。`test_analysis_page_js.py`：題數 39 → 45、區塊清單多 `fundamentals`。
+4. `test_dashboard_requests_js.py`：詞表加估值，其餘一字不動（請求數的斷言沒變）。
+5. `test_plain.html`：估值的狀態詞那一行改成新的三個詞；模板測試表加 5 個新模板。`test_plain_js.py`：題數 13 → 15。
+6. `test_theme.py`：版本字串。
+
+**怎麼驗的**
+
+- 新測試（假數字）：`test_analyze.py` 124 → 166 條（百分位的邊界與視窗起點、涵蓋不足、0 與空白、門檻 20／80 剛好等於算中間、只收已結束的季、近四季與 ROE、缺季不硬加、月份歸屬、不偷看未結束的月、13 個月與年增、0／1／2／3 個月已公布四種情境、全年合計、跨年、缺季沒有全年、股數檢查、推算一定帶標記、紀錄只增不改、四種 status、只連白名單上那一個主機且剛好 4 個請求、HTTP 200 裡的失敗、離線、上一輪的檔讀不懂、輸出沒有禁用的鍵與字、整輪跑完寫進 risk.json 且沒有新檔、時段不對不跑、文件的數字等於常數）；`test_aspects_js.py` 33 → 40 條；`test_analysis_page_js.py` 51 → 57 條；`test_plain_js.py` 21 → 23 條。
+- 突變（`python scripts/mutations/run_mutations.py F-FS1-01 … F-FS1-37 --no-baseline`）：37 個**全部紅**。另外把改到同一批檔案或測試的既有突變 71 個重跑一遍，結果跟預期一致。
+- 全套 `python -m unittest discover -s scripts -p "test_*.py"`（雲端 Python 3.13；這一次雲端裝得起瀏覽器，瀏覽器那幾組也跑了）：施工前 1300 條全綠 → 施工後 1357 條全綠（跳過 3 條：沒有鹽）。
+- 首屏請求數：`test_dashboard_requests_js.py` 全綠（用倉庫現在的資料開真的儀表板：首屏的請求與之後那 5 個都沒變；台積電那張卡多一個「估值：資料不足」的圖示，因為 risk.json 還沒有財報那一塊）。
+- DOM 只增不減：施工前後各用無頭瀏覽器開 `index.html` 與 `analysis.html`（本機 127.0.0.1 的伺服器、倉庫現在的資料），每個標籤一行逐行比（版本號與走勢小圖的亂數 id 先換成固定字）。`index.html` 舊的每一行都在、多 46 行；`analysis.html` 多 197 行，舊的 30 行不再原樣出現，全部是同一個元素多了東西（14 列多 `data-s-valuation`、14 個細節列跨欄 7 → 8、總覽表的說明句多列「估值」欄名、頁面描述多「個股財報」）。沒有任何元素或文字少掉。
+- 上線後要看的：合併後第一個 15:30，`risk.json` 有 `fundamentals`、台積電那一筆是 `ok`、最近三季的單季 EPS 對得上公開的季報；卡片的估值從「資料不足」變成三態之一；`status.json` 的請求數多 4、沒有新的錯誤。
+
+**怎麼退回**
+
+- 退回：主目錄 `git revert -m 1 <合併 commit> && git push --no-verify`（請 David 在主目錄的終端機下，要加 `--no-verify`；不改寫歷史、不刪標籤）。退回後卡片與總覽表回到四個面向。資料：`risk.json` 的 `fundamentals` 連同推算紀錄在下一次 15:30 消失（舊程式重寫整個檔）；之後再上線，紀錄從空的記起。`scripts/mutations_feature/FS1.json` 跟著消失；排程、workflow、其他資料檔不受影響。
+
 ## 2026-12-13 · 停點 WK1 週線重複 K 棒修正（雲端施工、接收模式）
 
 Yahoo 在 2026-09～10 把幾個標的的週起點標成星期日，後來又回到星期一。`scripts/analyze.py` 合併週線時以日期為鍵，同一個交易週因此留下「星期日」「隔天星期一」兩根同值的棒，週報酬多出 0% 的週。這一段讓同一個交易週只留一根，並讓分析在檔案還沒重寫之前就用去重後的序列。只動 `scripts/analyze.py`、它的測試、功能類突變清單與文件；排程、workflow、前端、資料檔一個字沒改（資料檔由下一次每週重抓自己改寫）。

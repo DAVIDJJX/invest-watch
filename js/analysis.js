@@ -444,6 +444,131 @@
     return h;
   }
 
+  /* ------------------------------------------------------------ 財報（FS1；risk.json 的 fundamentals）
+   *
+   * 只有個股：本益比／股價淨值比／殖利率與它們在自己近 5／10 年裡的百分位、8 季單季 EPS（長條）、近四季 EPS 與 ROE、
+   * 13 個月營收與年增率、照規則算的 EPS 推算（下一季與全年，標「推算」、寫出用了哪幾個月與哪幾季）、推算對實際的紀錄。
+   * 數字、三態、推算全部是 scripts/analyze.py 在 15:30 那一輪算好的；這裡只排版，不拿百分位比門檻、不自己推算。
+   * 不是個股的標的不列；這一輪抓不到的寫「暫時讀不到」與原因，不印任何舊數字。
+   */
+  var FS_UNIT = 100000000;                                   // 營收與淨利用「億元」印
+  function yi(x) { return typeof x === 'number' ? num(x / FS_UNIT, 1) : '—'; }
+  function fsRank(m, key) {
+    var w = ((m && m.windows) || {})[key] || {};
+    return typeof w.pct === 'number' ? tdRaw('第 ' + esc(num(w.pct, 0)) + ' 百分位<div class="muted">' + esc(w.from) + '～' + esc(w.through) + '，' + esc(w.n) + ' 天</div>')
+                                     : tdRaw('資料不足<div class="muted">' + esc(w.reason || '') + '</div>');
+  }
+  function fsRatioRow(name, kind, m, unit, th) {
+    var ok = m && typeof m.value === 'number', w = ((m && m.windows) || {})[th.window] || {};
+    return [tdRaw(term(name)), tdRaw((ok ? esc(num(m.value, 2) + unit) : '資料不足<div class="muted">' + esc((m && m.reason) || '') + '</div>') +
+                                     plain('ratio', { kind: kind, value: m && m.value, pct: w.pct, years: w.years })),
+            fsRank(m, '5y'), fsRank(m, '10y'), dateCell(m && m.date), td((m && m.label) || '')];
+  }
+  function fsBars(quarters) {
+    var max = 0;
+    quarters.forEach(function (q) { if (typeof q.eps === 'number') max = Math.max(max, Math.abs(q.eps)); });
+    return '<div class="fs-bars" role="img" aria-label="最近 ' + quarters.length + ' 季的單季 EPS 長條">' + quarters.map(function (q) {
+      var w = max > 0 && typeof q.eps === 'number' ? Math.abs(q.eps) / max * 100 : 0;
+      return '<div class="fs-bar-row"><span class="fs-bar-k">' + esc(q.q) + '</span><span class="fs-bar"><i class="' + (q.eps < 0 ? 'neg' : 'pos') +
+             '" style="width:' + w.toFixed(1) + '%"></i></span><span class="fs-bar-v">' + esc(num(q.eps, 2)) + ' 元</span></div>';
+    }).join('') + '</div>';
+  }
+  function fsForecast(f, label, method) {
+    var h = '<h4>EPS ' + term('推算') + '（照規則算的，不是公布的數字）</h4>';
+    if (!f || f.reason || !f.nextQuarter) return h + '<p class="muted" data-fs="forecast-none">' + esc((f && f.reason) || '資料不足') + '</p>';
+    var nq = f.nextQuarter, fy = f.fullYear || {}, b = f.basis || {};
+    function range(d) { return '<b>' + esc(num(d.epsLow, 2)) + '～' + esc(num(d.epsHigh, 2)) + ' 元</b>（中間 ' + esc(num(d.epsMid, 2)) + ' 元）'; }
+    var tag = '<span class="fs-tag">' + esc(label) + '</span>';
+    h += '<p data-fs="forecast-next">' + tag + ' ' + esc(nq.q) + '：' + range(nq) + '　<span class="muted">推算日 ' + esc(f.madeOn) + '；季報到 ' +
+         esc(b.statementsThrough) + '、月營收到 ' + esc(b.revenueThrough) + '</span></p>' +
+         plain('epsForecast', { low: nq.epsLow, mid: nq.epsMid, high: nq.epsHigh, q: nq.q, monthsActual: nq.monthsActual });
+    h += table(['月份', '營收（億元）', '怎麼來的'], (nq.months || []).map(function (m) {
+      return [td(m.month), td(yi(m.revenue)), td(m.kind === '代入' ? '代入（' + (b.fillMonths || []).join('、') + ' 的平均）' : m.kind)];
+    }));
+    h += '<p class="muted" data-fs="forecast-basis">淨利率（歸屬母公司淨利 ÷ 營收）：' + (b.margins || []).map(function (m) { return esc(m.q) + ' ' + esc(pctText(m.pct)); }).join('、') +
+         ' → 最低 ' + esc(pctText(b.marginLowPct)) + '、平均 ' + esc(pctText(b.marginMidPct)) + '、最高 ' + esc(pctText(b.marginHighPct)) +
+         '。股數 ' + esc(num(b.shareCount, 0)) + ' 股（' + esc(b.shareDate) + ' 的股本 ÷ ' + esc(b.parValue) + '；用它回算那一季的 EPS 是 ' + esc(num(b.impliedEps, 2)) +
+         '、公布的是 ' + esc(num(b.reportedEps, 2)) + '）。</p>';
+    if (fy.reason) {
+      h += '<p class="muted" data-fs="forecast-year">' + esc(fy.year) + ' 全年：' + esc(fy.reason) + '</p>';
+    } else {
+      h += '<p data-fs="forecast-year">' + tag + ' ' + esc(fy.year) + ' 全年：' + range(fy) + '</p>' +
+           plain('epsForecast', { low: fy.epsLow, mid: fy.epsMid, high: fy.epsHigh, year: fy.year, monthsActual: fy.monthsActual });
+      h += table(['季', '怎麼來的', 'EPS（元）'], (fy.actual || []).map(function (q) { return [td(q.q), td('已公布'), td(num(q.eps, 2))]; })
+        .concat((fy.forecast || []).map(function (q) {
+          return [td(q.q), td(label + '（三個月裡 ' + q.monthsActual + ' 個月用已公布的營收）'), td(num(q.epsLow, 2) + '～' + num(q.epsHigh, 2) + '（中間 ' + num(q.epsMid, 2) + '）')];
+        })));
+    }
+    return h + '<p class="muted">' + esc(method || '') + '</p>';
+  }
+  function fsLog(e, label) {
+    var log = e.forecastLog || [], pend = e.pendingForecasts || {};
+    var h = '<h4>' + esc(label) + '對實際（每一季公布之後記一筆，只增不改）</h4>';
+    if (!log.length) {
+      h += '<p class="muted" data-fs="log-empty">還沒有紀錄：要等' + esc(label) + '過的那一季公布實際的 EPS 之後，才有第一筆。</p>';
+    } else {
+      h += table(['季', label + '日', label + '的區間（元）', '實際 EPS（元）', '結果'], log.map(function (r) {
+        return [td(r.q), dateCell(r.madeOn), td(num(r.epsLow, 2) + '～' + num(r.epsHigh, 2) + '（中間 ' + num(r.epsMid, 2) + '）'),
+                tdRaw(esc(num(r.actualEps, 2)) + '<div class="muted">' + esc(r.actualDate || '') + '</div>'), td(r.inRange ? '實際落在區間內' : '實際落在區間外')];
+      }));
+    }
+    var waiting = Object.keys(pend).sort();
+    if (waiting.length) {
+      h += '<p class="muted" data-fs="log-pending">等公布：' + waiting.map(function (q) {
+        var p = pend[q] || {};
+        return esc(q) + '（最後一次' + esc(label) + ' ' + esc(p.madeOn || '—') + '：' + esc(num(p.epsLow, 2)) + '～' + esc(num(p.epsHigh, 2)) + ' 元）';
+      }).join('、') + '</p>';
+    }
+    return h;
+  }
+  function renderFundamentals(risk, names) {
+    var h = '<h2>財報（個股；risk.json 的 fundamentals）</h2>';
+    if (!risk) return h + '<p class="warn">讀不到 data/analysis/risk.json。</p>';
+    var fs = risk.fundamentals;
+    if (!fs || !fs.assets) return h + '<p class="muted" id="fs-none">分析檔裡還沒有財報這一塊；15:30 那一輪跑過之後才有。</p>';
+    var th = fs.thresholds || {}, label = fs.forecastLabel || '推算', method = fs.method || {};
+    h += '<p class="muted">產生時間 ' + dateSpan(risk.generatedAt) + '　來源：' + esc(fs.source || '') + '　資料標籤：' + esc(fs.label || '') +
+         '。只列事實與標明「' + esc(label) + '」的數字；這一段沒有任何判斷。</p>';
+    var ids = Object.keys(fs.assets).filter(function (id) { return fs.assets[id] && fs.assets[id].status !== 'notApplicable'; }).sort();
+    if (!ids.length) return h + '<p class="muted" id="fs-empty">清單上沒有個股。</p>';
+    ids.forEach(function (id) {
+      var e = fs.assets[id], nm = (names && names[id] && names[id].name) || (risk.assets && risk.assets[id] && risk.assets[id].name) || '';
+      h += '<div class="fs-asset" data-fs-id="' + esc(id) + '" data-fs-status="' + esc(e.status) + '"><h3>' + esc(id) + (nm ? '　' + esc(nm) : '') + '</h3>';
+      if (e.status === 'noSource') { h += '<p class="muted">資料不足：' + esc(e.reason || '') + '</p></div>'; return; }
+      if (e.status !== 'ok') {
+        h += '<p class="warn">暫時讀不到：' + esc(e.reason || '這一輪沒有抓到財報') + '</p>' + fsLog(e, label) + '</div>';
+        return;
+      }
+      if (window.Plain && window.Plain.valuationState) h += '<div class="glance-row">' + window.Plain.badge(window.Plain.valuationState(e, th), '估值') + '</div>';
+      var v = e.valuation || {};
+      h += '<h4>三個比率，跟它自己的過去比</h4>';
+      if (v.reason) h += '<p class="muted">' + esc(v.reason) + '</p>';
+      else h += '<div class="fx-wrap">' + tableRaw(['項目', '現在', '近 5 年' + term('百分位'), '近 10 年' + term('百分位'), '資料日期', '標籤'],
+        [fsRatioRow('本益比', 'per', v.per, ' 倍', th), fsRatioRow('股價淨值比', 'pbr', v.pbr, ' 倍', th), fsRatioRow('殖利率', 'yield', v.dividendYield, '%', th)]) +
+        '</div><p class="muted">' + esc(method.percentile || '') + '</p>';
+      var qs = e.quarters || [], t = e.ttm || {};
+      h += '<h4>最近 ' + qs.length + ' 季的單季 ' + term('EPS') + '</h4>';
+      if (!qs.length) h += '<p class="muted">資料不足：來源沒有季報</p>';
+      else h += fsBars(qs) + '<div class="fx-wrap">' + table(['季', '季末日', 'EPS（元）', '營收（億元）', '歸屬母公司淨利（億元）', '淨利率'], qs.map(function (q) {
+        return [td(q.q), dateCell(q.date), td(num(q.eps, 2)), td(yi(q.revenue)), td(yi(q.netIncomeParent)), td(pctText(q.marginPct))];
+      })) + '</div>';
+      h += '<p data-fs="ttm">近四季 EPS：<b>' + (typeof t.eps === 'number' ? esc(num(t.eps, 2)) + ' 元' : '資料不足') + '</b>' +
+           (typeof t.eps === 'number' ? '<span class="muted">（' + esc((t.quarters || []).join('、')) + '）</span>' : '<span class="muted">　' + esc(t.reason || '') + '</span>') +
+           '　' + term('ROE') + '：<b>' + (typeof t.roePct === 'number' ? esc(pctText(t.roePct)) : '資料不足') + '</b>' +
+           (typeof t.roePct === 'number' ? '<span class="muted">（權益取 ' + esc(t.equityFrom) + ' 與 ' + esc(t.equityThrough) + ' 的平均）</span>'
+                                          : '<span class="muted">　' + esc(t.roeReason || t.reason || '') + '</span>') + '</p>' +
+           plain('epsTtm', { eps: t.eps }) + plain('roe', { pct: t.roePct });
+      var rv = e.revenue || {}, ms = rv.months || [];
+      h += '<h4>最近 ' + ms.length + ' 個月的營收與' + term('月營收年增', '年增率') + '</h4>';
+      if (!ms.length) h += '<p class="muted">' + esc(rv.reason || '資料不足') + '</p>';
+      else h += table(['月份', '營收（億元）', '年增率'], ms.map(function (m) {
+        return [td(m.month), td(yi(m.revenue)), tdRaw(typeof m.yoyPct === 'number' ? esc(signed(m.yoyPct, 2)) : '資料不足<div class="muted">' + esc(m.yoyReason || '') + '</div>')];
+      })) + plain('revenueYoy', { pct: ms[ms.length - 1].yoyPct, month: ms[ms.length - 1].month }) + '<p class="muted">' + esc(method.revenue || '') + '</p>';
+      h += fsForecast(e.forecast, label, method.forecast) + fsLog(e, label) + '</div>';
+    });
+    return h + notesList(fs.notes);
+  }
+
   /* ------------------------------------------------------------ 集中度（只在瀏覽器） */
   var C = function () { return window.Concentration; };
 
@@ -1117,10 +1242,12 @@
     if (r) r.innerHTML = renderRisk(data.risk);
     if (d) d.innerHTML = renderDecompose(data.decompose);
     if (c) c.innerHTML = renderCost(data.cost, data.staticCosts);
+    var fsBox = pick('fundamentals');                           // FS1：財報讀的是 risk.json，不多抓任何檔
+    if (fsBox) fsBox.innerHTML = renderFundamentals(data.risk, data.market && data.market.latest && data.market.latest.assets);
     if (k) k.innerHTML = renderConcentration(data.concentration);
     var x = pick('adhoc');
     if (x && data.adhoc) x.innerHTML = renderAdhoc(data.adhoc);
-    [o, fxBox, r, d, c, k, x].forEach(wireTerms);             // 名詞按鈕：畫完之後掛上點擊
+    [o, fxBox, r, d, c, fsBox, k, x].forEach(wireTerms);      // 名詞按鈕：畫完之後掛上點擊
   }
 
   function fetchJSON(url) {
@@ -1326,6 +1453,7 @@
 
   window.AnalysisDebug = { boot: boot, render: render, renderStatus: renderStatus, renderRisk: renderRisk,
                            renderDecompose: renderDecompose, renderCost: renderCost, renderConcentration: renderConcentration,
+                           renderFundamentals: renderFundamentals,
                            renderProfileForm: renderProfileForm, readFormValues: readFormValues, renderAdhoc: renderAdhoc,
                            renderAdhocDetail: renderAdhocDetail, esc: esc, num: num,
                            sortTable: sortTable, wireSorting: wireSorting, corrColor: corrColor,

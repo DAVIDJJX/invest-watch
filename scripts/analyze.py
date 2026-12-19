@@ -2093,6 +2093,489 @@ def build_fx(series, now, problems, paths=None):
     return out
 
 
+# ==========================================================================
+# FS1：個股財報事實＋EPS 推算（寫進 risk.json 的 fundamentals；只在 15:30 那一輪抓，輕量更新不碰）
+#
+# 來源只有 FinMind 的四個資料集（主機早就在白名單裡）；任何一個抓不到，那個標的這一輪就是「暫時讀不到」，不換來源、不沿用舊數字。
+# 卡片要的摘要與分析頁要的明細放在同一塊、跟趨勢一樣住在 risk.json：首屏本來就會抓它，不多任何請求，也不多任何新檔
+# （publish.py 的擁有清單是逐檔列名的保護檔；新檔不在清單裡、雲端不會提交）。
+# 只列事實與標明「推算」的數字；這裡沒有任何判斷。
+# ==========================================================================
+FS_DATASETS = (("per", "TaiwanStockPER"), ("statements", "TaiwanStockFinancialStatements"),
+               ("revenue", "TaiwanStockMonthRevenue"), ("balance", "TaiwanStockBalanceSheet"))
+FS_FETCH_DAYS = {"per": 3683, "statements": 1220, "revenue": 830, "balance": 1220}   # 各往前抓幾天：10 年多一個月／8 季加公布的時間差／13 個月加去年同月
+FS_PER_LOW_PCT = 20.0                    # 估值的狀態：本益比的 10 年百分位低於它＝本益比偏低（跟自己過去比）
+FS_PER_HIGH_PCT = 80.0                   # 高於它＝本益比偏高（跟自己過去比）；其餘＝中間。門檻只有這一份，前端從 JSON 拿
+FS_WINDOW_YEARS = (("5y", 5), ("10y", 10))
+FS_STATE_WINDOW = "10y"                  # 狀態看哪一個視窗
+FS_QUARTERS = 8                          # 列最近幾季的單季 EPS
+FS_TTM_QUARTERS = 4                      # 近四季 EPS、ROE 用幾季
+FS_MARGIN_QUARTERS = 4                   # 推算用的淨利率看最近幾季（取最低／平均／最高）
+FS_REVENUE_MONTHS = 13                   # 列最近幾個月的營收
+FS_FILL_MONTHS = 3                       # 還沒公布的月份，用已公布的最近幾個月平均代入
+FS_PAR_VALUE = 10.0                      # 股數＝股本 ÷ 面額（元）
+FS_SHARE_CHECK_PCT = 5.0                 # 用這個股數回算最新一季 EPS，跟公布的差超過幾 % 就不推算（面額可能不是 10 元）
+LABEL_FORECAST = "推算"                  # 推算的數字一律帶這兩個字
+FS_KIND_ACTUAL, FS_KIND_FILL = "已公布", "代入"
+FS_NET_PARENT = "EquityAttributableToOwnersOfParent"       # 綜合損益表裡這一項是「歸屬母公司淨利」；資產負債表裡同名的那一項是權益
+FS_SOURCE_NOTE = "FinMind（TaiwanStockPER、TaiwanStockFinancialStatements、TaiwanStockMonthRevenue、TaiwanStockBalanceSheet）"
+FS_NOT_APPLICABLE = "這一類標的沒有財報（本益比、EPS 這些數字只有個股才有）"
+FS_NO_SOURCE = "未接來源（這一版只有台股財報）"
+FS_NOTE = ("財報（fundamentals）：本益比、股價淨值比、殖利率各自在近 5 年／近 10 年的百分位＝視窗裡比現在低的日子佔幾 %%（跟現在一樣的不算）；"
+           "估值的狀態只看本益比的 10 年百分位——低於 %g%%＝本益比偏低、高於 %g%%＝本益比偏高、其餘＝中間，都是跟它自己的過去比。"
+           "EPS 推算＝季營收 × 淨利率 ÷ 股數，是照規則算的，不是任何來源給的數字，一律標「%s」。"
+           % (FS_PER_LOW_PCT, FS_PER_HIGH_PCT, LABEL_FORECAST))
+_FS_DAY = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+_FS_QUARTER_END = {(3, 31): 1, (6, 30): 2, (9, 30): 3, (12, 31): 4}
+
+
+def fs_num(x):
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and x == x
+
+
+def fs_stock_code(a):
+    """這個標的的台股代號。不是個股：None（不適用）；是個股但這一版沒有來源（不是 tw 開頭加數字的 id）：空字串。"""
+    if a.get("assetClass") != "stock":
+        return None
+    m = re.match(r"^tw([0-9]{4,6})$", str(a.get("id") or ""))
+    return m.group(1) if m else ""
+
+
+def fs_rows(j, code):
+    """FinMind 的回應 → 這個代號的列。msg／status 不對、data 不是陣列一律當失敗（超過用量時 HTTP 照樣回 200，錯誤只寫在 msg 裡）。"""
+    if not isinstance(j, dict):
+        raise fd.FetchError("FinMind 回應不是預期的格式")
+    if j.get("msg") != "success" or j.get("status") != 200:
+        raise fd.FetchError("FinMind 回報失敗：msg=%r status=%r" % (j.get("msg"), j.get("status")))
+    data = j.get("data")
+    if not isinstance(data, list):
+        raise fd.FetchError("FinMind 回應裡沒有 data 陣列")
+    return [r for r in data if isinstance(r, dict) and str(r.get("stock_id")) == str(code)]
+
+
+def fs_fetch(f, dataset, code, start_date):
+    url = "%s?dataset=%s&data_id=%s&start_date=%s" % (fd.FINMIND_URL, dataset, url_quote(str(code), safe=""), start_date)
+    j = f.get(url, delay=1.0, expect_json=True, headers={"Accept": "application/json, text/plain, */*"})
+    return fs_rows(j, code)
+
+
+# ---- 季與月的小工具
+def fs_quarter_of(day):
+    """季末日（3/31、6/30、9/30、12/31）→ (年, 季)；不是季末日回 None。"""
+    d = parse_day(day)
+    q = _FS_QUARTER_END.get((d.month, d.day))
+    return (d.year, q) if q else None
+
+
+def fs_qindex(yq):
+    return yq[0] * 4 + yq[1] - 1
+
+
+def fs_qof(i):
+    return (i // 4, i % 4 + 1)
+
+
+def fs_qname(yq):
+    return "%04dQ%d" % (yq[0], yq[1])
+
+
+def fs_quarter_end(yq):
+    for (m, d), q in _FS_QUARTER_END.items():
+        if q == yq[1]:
+            return "%04d-%02d-%02d" % (yq[0], m, d)
+
+
+def fs_quarter_months(yq):
+    return ["%04d-%02d" % (yq[0], m) for m in range(3 * yq[1] - 2, 3 * yq[1] + 1)]
+
+
+def fs_mindex(month):
+    return int(month[:4]) * 12 + int(month[5:7]) - 1
+
+
+def fs_mname(i):
+    return "%04d-%02d" % (i // 12, i % 12 + 1)
+
+
+def fs_years_before(d, years):
+    try:
+        return d.replace(year=d.year - years)
+    except ValueError:                                           # 2/29
+        return d.replace(year=d.year - years, day=28)
+
+
+# ---- 本益比、股價淨值比、殖利率：最新值＋在自己近 5／10 年裡的位置
+def fs_per_rows(rows):
+    """TaiwanStockPER → 一天一列、依日期排序 [{d, per, pbr, yield}]；日期只認回應自己的 date 欄。"""
+    out = {}
+    for r in rows:
+        day = str(r.get("date") or "")
+        if not _FS_DAY.match(day):
+            continue
+        out[day] = {"d": day, "per": fd.to_float(r.get("PER")), "pbr": fd.to_float(r.get("PBR")), "yield": fd.to_float(r.get("dividend_yield"))}
+    return [out[k] for k in sorted(out)]
+
+
+def fs_days_below_pct(value, xs):
+    """視窗裡比 value 低的日子佔幾 %（跟現在一樣的不算）。"""
+    if not xs:
+        return None
+    return round(sum(1 for x in xs if x < value) / float(len(xs)) * 100.0, 1)
+
+
+def fs_metric(rows, key, name, zero_ok=False):
+    """一個估值數字：最新值、資料日期、近 5／10 年的百分位。來源寫 0 或空白（虧損時沒有本益比）就不算那一天；
+    視窗裡有資料的期間不到九成（MIN_COVERAGE）寫資料不足，不硬算。"""
+    def ok(v):
+        return fs_num(v) and (v >= 0 if zero_ok else v > 0)
+    last = rows[-1]
+    out = {"value": None, "date": last["d"], "label": LABEL_SINGLE, "windows": {}}
+    v = last.get(key)
+    if not ok(v):
+        out["reason"] = "資料不足：%s 最新一筆（%s）來源沒有給數字" % (name, last["d"])
+        return out
+    out["value"] = round(v, 2)
+    end = parse_day(last["d"])
+    for wk, years in FS_WINDOW_YEARS:
+        start = fs_years_before(end, years)
+        win = [r for r in rows if parse_day(r["d"]) > start and ok(r.get(key))]
+        have = (end - parse_day(win[0]["d"])).days if win else 0
+        w = {"pct": None, "years": years, "n": len(win), "from": win[0]["d"] if win else None, "through": last["d"]}
+        if have < (end - start).days * MIN_COVERAGE:
+            w["reason"] = "資料不足：近 %d 年的視窗裡，資料從 %s 才開始（不到視窗的 %d%%）" % (years, w["from"] or "—", round(MIN_COVERAGE * 100))
+        else:
+            w["pct"] = fs_days_below_pct(v, [r[key] for r in win])
+        out["windows"][wk] = w
+    return out
+
+
+def fs_valuation(per_rows):
+    if not per_rows:
+        return {"reason": "資料不足：來源這段期間沒有本益比資料"}
+    return {"date": per_rows[-1]["d"],
+            "per": fs_metric(per_rows, "per", "本益比"),
+            "pbr": fs_metric(per_rows, "pbr", "股價淨值比"),
+            "dividendYield": fs_metric(per_rows, "yield", "殖利率", zero_ok=True)}
+
+
+def fs_state(valuation):
+    """估值的狀態（三態在這裡判，前端只照 key 換成字）：只看本益比在 FS_STATE_WINDOW 的百分位。
+    低於 FS_PER_LOW_PCT＝low、高於 FS_PER_HIGH_PCT＝high、其餘（含剛好等於門檻）＝mid；沒有百分位＝na，原因照實寫。"""
+    v = valuation or {}
+    per = v.get("per") or {}
+    w = (per.get("windows") or {}).get(FS_STATE_WINDOW) or {}
+    pct = w.get("pct")
+    if not fs_num(pct):
+        return {"key": "na", "reason": w.get("reason") or per.get("reason") or v.get("reason") or "資料不足：沒有本益比的百分位"}
+    return {"key": "low" if pct < FS_PER_LOW_PCT else ("high" if pct > FS_PER_HIGH_PCT else "mid"), "pct": pct, "window": FS_STATE_WINDOW}
+
+
+# ---- 季報：單季 EPS、近四季、ROE
+def fs_pivot(rows):
+    """長格式（date／type／value 一列一個數字）→ {日期: {type: 值}}。"""
+    out = {}
+    for r in rows:
+        day, typ, val = str(r.get("date") or ""), r.get("type"), fd.to_float(r.get("value"))
+        if not _FS_DAY.match(day) or not typ or val is None:
+            continue
+        out.setdefault(day, {})[str(typ)] = val
+    return out
+
+
+def fs_quarters(rows, today):
+    """綜合損益表 → {季的序號: {q, date, eps, revenue, netIncome, netIncomeParent}}。
+    只收日期是季末日、那一季已經結束、而且有 EPS 的；來源的數字是單季（不是累計）。"""
+    out = {}
+    for day, vals in fs_pivot(rows).items():
+        yq = fs_quarter_of(day)
+        if yq is None or parse_day(day) >= today or not fs_num(vals.get("EPS")):
+            continue
+        out[fs_qindex(yq)] = {"q": fs_qname(yq), "date": day, "eps": round(vals["EPS"], 2), "revenue": vals.get("Revenue"),
+                              "netIncome": vals.get("IncomeAfterTaxes"), "netIncomeParent": vals.get(FS_NET_PARENT)}
+    return out
+
+
+def fs_quarter_table(quarters):
+    """最近 FS_QUARTERS 季（有的才列），舊到新；每季帶淨利率（歸屬母公司淨利 ÷ 營收）。"""
+    out = []
+    for i in sorted(quarters)[-FS_QUARTERS:]:
+        q = quarters[i]
+        row = {"q": q["q"], "date": q["date"], "eps": q["eps"],
+               "revenue": int(round(q["revenue"])) if fs_num(q.get("revenue")) else None,
+               "netIncomeParent": int(round(q["netIncomeParent"])) if fs_num(q.get("netIncomeParent")) else None, "marginPct": None}
+        if row["revenue"] and row["netIncomeParent"] is not None and row["revenue"] > 0:
+            row["marginPct"] = round(q["netIncomeParent"] / q["revenue"] * 100.0, 2)
+        out.append(row)
+    return out
+
+
+def fs_ttm(quarters, balance):
+    """近四季 EPS 合計與 ROE（近四季歸屬母公司淨利 ÷ 期初期末平均權益）；少一季、少一個權益就寫資料不足，不硬算。"""
+    out = {"eps": None, "roePct": None, "label": LABEL_SINGLE}
+    if not quarters:
+        out["reason"] = out["roeReason"] = "資料不足：來源沒有季報"
+        return out
+    li = max(quarters)
+    need = sorted(li - k for k in range(FS_TTM_QUARTERS))
+    miss = [fs_qname(fs_qof(i)) for i in need if i not in quarters]
+    if miss:
+        out["reason"] = out["roeReason"] = "資料不足：近 %d 季缺 %s" % (FS_TTM_QUARTERS, "、".join(miss))
+        return out
+    qs = [quarters[i] for i in need]
+    out.update({"eps": round(sum(q["eps"] for q in qs), 2), "quarters": [q["q"] for q in qs], "through": qs[-1]["date"]})
+    begin_day, end_day = fs_quarter_end(fs_qof(li - FS_TTM_QUARTERS)), qs[-1]["date"]
+    begin, end = (balance.get(begin_day) or {}).get(FS_NET_PARENT), (balance.get(end_day) or {}).get(FS_NET_PARENT)
+    if not all(fs_num(q.get("netIncomeParent")) for q in qs):
+        out["roeReason"] = "資料不足：近 %d 季裡有一季沒有歸屬母公司淨利" % FS_TTM_QUARTERS
+    elif not fs_num(begin) or not fs_num(end) or begin + end <= 0:
+        out["roeReason"] = "資料不足：缺 %s 或 %s 的權益（期初、期末）" % (begin_day, end_day)
+    else:
+        out.update({"roePct": round(sum(q["netIncomeParent"] for q in qs) / ((begin + end) / 2.0) * 100.0, 2),
+                    "equityFrom": begin_day, "equityThrough": end_day})
+    return out
+
+
+# ---- 月營收
+def fs_monthly_revenue(rows, today):
+    """TaiwanStockMonthRevenue → ({"YYYY-MM": {month, revenue, sourceDate[, created]}}, 丟掉幾列)。
+    ★ 所屬月份只認 revenue_year／revenue_month：date 欄是「次月 1 日」（2026-11-01 那一列是 10 月的營收），拿它當月份會整個錯一個月。
+    還沒結束的月份（今天所在的月與之後）不收：一個月的營收不可能在那個月結束前公布。"""
+    out, dropped = {}, 0
+    this_month = (today.year, today.month)
+    for r in rows:
+        try:
+            y, m = int(r.get("revenue_year")), int(r.get("revenue_month"))
+        except (TypeError, ValueError):
+            dropped += 1
+            continue
+        rev = fd.to_float(r.get("revenue"))
+        if not 1 <= m <= 12 or rev is None or rev <= 0 or (y, m) >= this_month:
+            dropped += 1
+            continue
+        key = "%04d-%02d" % (y, m)
+        row = {"month": key, "revenue": int(round(rev)), "sourceDate": str(r.get("date") or "")[:10] or None}
+        created = str(r.get("create_time") or "")[:10]
+        if _FS_DAY.match(created):
+            row["created"] = created
+        out[key] = row
+    return out, dropped
+
+
+def fs_revenue_table(rev, dropped=0):
+    """最近 FS_REVENUE_MONTHS 個月（到最新公布的那個月為止）的營收與年增率；沒有去年同月就不算年增。"""
+    if not rev:
+        return {"months": [], "reason": "資料不足：來源這段期間沒有月營收"}
+    last = fs_mindex(max(rev))
+    rows = []
+    for i in range(last - FS_REVENUE_MONTHS + 1, last + 1):
+        cur = rev.get(fs_mname(i))
+        if not cur:
+            continue
+        prev = rev.get(fs_mname(i - 12))
+        row = {"month": cur["month"], "revenue": cur["revenue"], "yoyPct": None}
+        if prev:
+            row["yoyPct"] = round((cur["revenue"] / float(prev["revenue"]) - 1.0) * 100.0, 2)
+        else:
+            row["yoyReason"] = "資料不足：沒有去年同月（%s）的營收" % fs_mname(i - 12)
+        if cur.get("created"):
+            row["created"] = cur["created"]
+        rows.append(row)
+    out = {"months": rows, "through": fs_mname(last), "label": LABEL_SINGLE}
+    if dropped:
+        out["droppedRows"] = dropped
+    return out
+
+
+# ---- EPS 推算（規則，不是模型）
+def fs_forecast(quarters, rev, balance, made_on):
+    """下一季與全年的 EPS 區間。算不出來回 {"reason": …}，不硬算。
+      * 下一季＝最新一季季報的下一季。那一季的營收＝已公布月份的實際值＋還沒公布的月份各用「已公布的最近 FS_FILL_MONTHS 個月平均」代入。
+      * 淨利率＝歸屬母公司淨利 ÷ 營收，取最近 FS_MARGIN_QUARTERS 季的最低／平均／最高 → EPS 的低／中／高＝營收 × 淨利率 ÷ 股數。
+      * 股數＝最新一季資產負債表的股本 ÷ FS_PAR_VALUE；先拿它回算最新一季的 EPS，跟公布的差超過 FS_SHARE_CHECK_PCT% 就不推算。
+      * 全年＝那一年已公布各季的 EPS＋還沒公布各季照同一條規則推算的 EPS。"""
+    if not quarters:
+        return {"reason": "資料不足：來源沒有季報"}
+    li = max(quarters)
+    last = quarters[li]
+    qs = [quarters.get(i) for i in sorted(li - k for k in range(FS_MARGIN_QUARTERS))]
+    if any(q is None or not fs_num(q.get("revenue")) or q["revenue"] <= 0 or not fs_num(q.get("netIncomeParent")) for q in qs):
+        return {"reason": "資料不足：近 %d 季的營收或歸屬母公司淨利不齊，算不出淨利率" % FS_MARGIN_QUARTERS}
+    raw = [q["netIncomeParent"] / q["revenue"] for q in qs]
+    rates = (min(raw), mean(raw), max(raw))
+    capital = (balance.get(last["date"]) or {}).get("OrdinaryShare")
+    if not fs_num(capital) or capital <= 0:
+        return {"reason": "資料不足：%s 的資產負債表沒有股本，算不出股數" % last["date"]}
+    count = capital / FS_PAR_VALUE
+    implied = last["netIncomeParent"] / count
+    if not last["eps"] or abs(implied / last["eps"] - 1.0) * 100.0 > FS_SHARE_CHECK_PCT:
+        return {"reason": "資料不足：股本 ÷ %g 算出的股數對不上公布的 EPS（%s 回算 %.2f、公布 %.2f，差超過 %g%%），不推算"
+                          % (FS_PAR_VALUE, last["q"], implied, last["eps"], FS_SHARE_CHECK_PCT)}
+    months = sorted(rev)
+    if len(months) < FS_FILL_MONTHS:
+        return {"reason": "資料不足：已公布的月營收不到 %d 個月" % FS_FILL_MONTHS}
+    fill_months = months[-FS_FILL_MONTHS:]
+    fill = mean([rev[m]["revenue"] for m in fill_months])
+
+    def month_rows(yq):
+        return [{"month": m, "revenue": rev[m]["revenue"], "kind": FS_KIND_ACTUAL} if m in rev
+                else {"month": m, "revenue": int(round(fill)), "kind": FS_KIND_FILL} for m in fs_quarter_months(yq)]
+
+    def eps3(rows):
+        total = sum(r["revenue"] for r in rows)
+        return [total * r / count for r in rates]
+
+    nq = fs_qof(li + 1)
+    rows = month_rows(nq)
+    lo, mid, hi = eps3(rows)
+    out = {"label": LABEL_FORECAST, "madeOn": made_on,
+           "basis": {"statementsThrough": last["q"], "revenueThrough": months[-1], "fillMonths": fill_months, "fillRevenue": int(round(fill)),
+                     "margins": [{"q": q["q"], "pct": round(r * 100.0, 2)} for q, r in zip(qs, raw)],
+                     "marginLowPct": round(rates[0] * 100.0, 2), "marginMidPct": round(rates[1] * 100.0, 2), "marginHighPct": round(rates[2] * 100.0, 2),
+                     "shareCount": int(round(count)), "shareDate": last["date"], "parValue": FS_PAR_VALUE,
+                     "impliedEps": round(implied, 2), "reportedEps": last["eps"]},
+           "nextQuarter": {"q": fs_qname(nq), "months": rows, "monthsActual": sum(1 for r in rows if r["kind"] == FS_KIND_ACTUAL),
+                           "revenue": sum(r["revenue"] for r in rows), "epsLow": round(lo, 2), "epsMid": round(mid, 2), "epsHigh": round(hi, 2)}}
+    year, sums, months_actual, actual, forecast, missing = nq[0], [0.0, 0.0, 0.0], 0, [], [], []
+    for q in (1, 2, 3, 4):
+        i = fs_qindex((year, q))
+        if i <= li:
+            if i not in quarters:
+                missing.append(fs_qname((year, q)))
+                continue
+            actual.append({"q": quarters[i]["q"], "eps": quarters[i]["eps"]})
+            sums = [s + quarters[i]["eps"] for s in sums]
+            months_actual += 3
+        else:
+            r = month_rows((year, q))
+            e = eps3(r)
+            k = sum(1 for x in r if x["kind"] == FS_KIND_ACTUAL)
+            forecast.append({"q": fs_qname((year, q)), "monthsActual": k, "epsLow": round(e[0], 2), "epsMid": round(e[1], 2), "epsHigh": round(e[2], 2)})
+            sums = [s + x for s, x in zip(sums, e)]
+            months_actual += k
+    if missing:
+        out["fullYear"] = {"year": year, "reason": "資料不足：缺 %s 的季報，全年加不起來" % "、".join(missing)}
+    else:
+        out["fullYear"] = {"year": year, "actual": actual, "forecast": forecast, "monthsActual": months_actual,
+                           "epsLow": round(sums[0], 2), "epsMid": round(sums[1], 2), "epsHigh": round(sums[2], 2)}
+    return out
+
+
+def fs_update_log(prev_entry, quarters, forecast, logged_on):
+    """推算對帳（只增不改）：上一輪記著「還沒公布的那一季」最後一次的推算（pendingForecasts）；這一輪看到那一季的實際 EPS 公布了，
+    就把「公布前最後一次推算的區間」與實際值追加進 forecastLog，既有的每一筆一個字都不動、同一季不記第二次。回傳 (pending, log)。"""
+    prev_entry = prev_entry if isinstance(prev_entry, dict) else {}
+    log = [e for e in (prev_entry.get("forecastLog") or []) if isinstance(e, dict)]
+    pending = dict((k, v) for k, v in (prev_entry.get("pendingForecasts") or {}).items() if isinstance(v, dict))
+    logged = set(e.get("q") for e in log)
+    by_name = dict((q["q"], q) for q in quarters.values())
+    for name in sorted(pending):
+        actual = by_name.get(name)
+        if actual is None:
+            continue
+        f0 = pending.pop(name)
+        if name in logged or not all(fs_num(f0.get(k)) for k in ("epsLow", "epsMid", "epsHigh")):
+            continue
+        log.append({"q": name, "label": LABEL_FORECAST, "madeOn": f0.get("madeOn"), "monthsActual": f0.get("monthsActual"),
+                    "epsLow": f0["epsLow"], "epsMid": f0["epsMid"], "epsHigh": f0["epsHigh"],
+                    "actualEps": actual["eps"], "actualDate": actual["date"],
+                    "inRange": f0["epsLow"] <= actual["eps"] <= f0["epsHigh"], "loggedOn": logged_on})
+    nq = (forecast or {}).get("nextQuarter")
+    if nq:
+        pending[nq["q"]] = {"madeOn": forecast["madeOn"], "monthsActual": nq["monthsActual"],
+                            "epsLow": nq["epsLow"], "epsMid": nq["epsMid"], "epsHigh": nq["epsHigh"]}
+    return pending, log
+
+
+def fs_asset(code, f, now, prev_entry):
+    """抓四個資料集、算出一個標的的那一筆。任何一個抓不到或格式不對就丟例外——呼叫的人記成「暫時讀不到」。"""
+    today = now.date()
+    raw = {}
+    for key, dataset in FS_DATASETS:
+        raw[key] = fs_fetch(f, dataset, code, (today - timedelta(days=FS_FETCH_DAYS[key])).isoformat())
+    quarters = fs_quarters(raw["statements"], today)
+    balance = fs_pivot(raw["balance"])
+    rev, dropped = fs_monthly_revenue(raw["revenue"], today)
+    forecast = fs_forecast(quarters, rev, balance, today.isoformat())
+    pending, log = fs_update_log(prev_entry, quarters, forecast, today.isoformat())
+    valuation = fs_valuation(fs_per_rows(raw["per"]))
+    return {"status": "ok", "symbol": code, "label": LABEL_SINGLE,
+            "valuation": valuation, "state": fs_state(valuation),
+            "quarters": fs_quarter_table(quarters), "ttm": fs_ttm(quarters, balance),
+            "revenue": fs_revenue_table(rev, dropped), "forecast": forecast,
+            "pendingForecasts": pending, "forecastLog": log}
+
+
+def fs_load_previous(paths=None):
+    """上一輪 risk.json 裡的 fundamentals.assets（推算對帳要接著記）。→ (dict, 讀不到的原因)。
+    沒有這個檔、或檔裡還沒有這一塊：({}, None)。檔在卻讀不懂：({}, 原因)——照實記成錯誤，不當成「本來就沒有」。"""
+    p = os.path.join((paths or default_paths())["analysis"], "risk.json")
+    if not os.path.exists(p):
+        return {}, None
+    try:
+        with open(p, encoding="utf-8") as fh:
+            j = json.load(fh)
+    except Exception as e:                                       # noqa: B902
+        return {}, "讀不懂（%s）" % e.__class__.__name__
+    block = j.get("fundamentals") if isinstance(j, dict) else None
+    if block is None:
+        return {}, None
+    if not isinstance(block, dict) or not isinstance(block.get("assets"), dict):
+        return {}, "格式不對（fundamentals 沒有 assets）"
+    return block["assets"], None
+
+
+def build_fundamentals(assets, f, offline, paths, problems, now):
+    """risk.json 的 fundamentals：assets.json 的每個標的一筆（國際換算估算不自成一筆）。
+    status：ok（有財報）／notApplicable（不是個股）／noSource（個股，但這一版沒有來源）／unavailable（這一輪抓不到，或離線又沒有上一輪的可沿用）。
+    抓不到的那一筆不帶任何舊數字，只把推算對帳的紀錄（forecastLog、pendingForecasts）原樣帶著，免得斷掉。"""
+    prev, prev_err = fs_load_previous(paths)
+    out = {"label": LABEL_SINGLE, "forecastLabel": LABEL_FORECAST, "source": FS_SOURCE_NOTE,
+           "thresholds": {"window": FS_STATE_WINDOW, "windowYears": dict(FS_WINDOW_YEARS)[FS_STATE_WINDOW],
+                          "lowPct": FS_PER_LOW_PCT, "highPct": FS_PER_HIGH_PCT},
+           "method": {
+               "percentile": "百分位＝視窗（近 5 年／近 10 年，到最新一筆為止）裡比現在低的日子佔幾 %；跟現在一樣的不算；來源寫 0 或空白的日子不算",
+               "state": "估值的狀態只看本益比的 10 年百分位：低於 %g%%＝本益比偏低、高於 %g%%＝本益比偏高、其餘＝中間；都是跟它自己的過去比" % (FS_PER_LOW_PCT, FS_PER_HIGH_PCT),
+               "ttm": "近四季 EPS＝最近 %d 季單季 EPS 相加；ROE＝近四季歸屬母公司淨利 ÷ 期初與期末權益的平均" % FS_TTM_QUARTERS,
+               "revenue": "月營收的月份照來源的 revenue_year／revenue_month（來源的 date 欄是次月 1 日，不是所屬月份）；年增率＝跟去年同月比",
+               "forecast": "下一季營收＝已公布月份的實際值＋還沒公布的月份用已公布的最近 %d 個月平均代入；淨利率取最近 %d 季的最低／平均／最高；"
+                           "EPS＝營收 × 淨利率 ÷ 股數（股本 ÷ %g）；全年＝已公布各季的 EPS＋還沒公布各季的推算"
+                           % (FS_FILL_MONTHS, FS_MARGIN_QUARTERS, FS_PAR_VALUE),
+               "forecastLog": "每一季的實際 EPS 公布之後，把公布前最後一次推算的區間與實際值記一筆；只增不改",
+           },
+           "notes": ["本益比、股價淨值比、殖利率是來源每天算好的值；經 FinMind 取得，15:30 那一輪拿到的通常是前一個交易日的，資料日期照來源寫。",
+                     "標「%s」的數字是照上面的規則算出來的，不是任何來源給的；區間只反映過去 %d 季淨利率的高低，不代表實際結果會落在裡面。" % (LABEL_FORECAST, FS_MARGIN_QUARTERS),
+                     "這裡只有事實與標明的推算，沒有任何判斷。"],
+           "assets": {}}
+    if prev_err:
+        problems.append("財報：上一輪的 risk.json %s，推算對帳的舊紀錄接不上，這一輪從空的記起" % prev_err)
+    for a in assets:
+        aid, code = a.get("id"), fs_stock_code(a)
+        if a.get("estimateOf"):                                      # 國際換算估算不自成一筆（這兩行刻意跟趨勢那邊長得不一樣：既有的突變拿那邊當錨點）
+            continue
+        if code is None:
+            out["assets"][aid] = {"status": "notApplicable", "reason": FS_NOT_APPLICABLE}
+            continue
+        if not code:
+            out["assets"][aid] = {"status": "noSource", "reason": FS_NO_SOURCE}
+            continue
+        old = prev.get(aid) if isinstance(prev.get(aid), dict) else None
+        kept = {"pendingForecasts": (old or {}).get("pendingForecasts") or {}, "forecastLog": (old or {}).get("forecastLog") or []}
+        if offline or f is None:
+            if old and old.get("status") == "ok":
+                out["assets"][aid] = old                             # 離線重算：沿用上一輪抓到的那一筆（status.json 的 mode 寫著 offline）
+            else:
+                out["assets"][aid] = dict({"status": "unavailable", "symbol": code, "reason": "offline：沒有連網，這一輪沒有抓財報"}, **kept)
+            continue
+        try:
+            out["assets"][aid] = fs_asset(code, f, now, old)
+        except (fd.FetchError, net_policy.HostNotAllowed, AnalyzeError) as e:
+            msg = sanitize(e)
+            out["assets"][aid] = dict({"status": "unavailable", "symbol": code,
+                                       "reason": "這一輪抓不到財報（%s）；不換來源、不沿用舊數字" % msg}, **kept)
+            problems.append("財報 %s：這一輪抓不到（%s）" % (aid, msg))
+    return out
+
+
 def load_assets(paths=None):
     with open((paths or default_paths())["assets"], encoding="utf-8") as fh:
         return json.load(fh)["assets"]
@@ -2128,6 +2611,9 @@ def run(slot, offline=False, dry_run=False, only=None, now=None, paths=None):
         if f is not None:
             status["requests"] = f.count
         if dry_run:
+            for a in assets:                              # FS1：財報這一輪會發哪些請求（每個台股個股四個資料集）
+                if not a.get("estimateOf") and fs_stock_code(a):
+                    print("[%s] 財報：會抓 FinMind 的 %s" % (a["id"], "、".join(d for _k, d in FS_DATASETS)))
             print("\n（dry-run：不寫任何分析檔）")
             status["note"] += " dry-run：沒有連網、沒有寫分析檔。"
             return status, 0
@@ -2137,6 +2623,11 @@ def run(slot, offline=False, dry_run=False, only=None, now=None, paths=None):
         risk_series = dict((k, v) for k, v in series.items() if not by_id.get(k, {}).get("riskExclude"))
         risk, rp = build_risk(risk_series, by_id, now, trend_assets=assets, paths=paths)
         problems += rp
+        fs_problems = []                                  # FS1：財報住在 risk.json；要在覆寫之前讀上一輪的（推算對帳接著記）
+        risk["fundamentals"] = build_fundamentals(assets, f, offline, paths, fs_problems, now)
+        risk["method"]["fundamentals"] = FS_NOTE
+        risk["problems"] = risk["problems"] + fs_problems
+        problems += fs_problems
         write_json(os.path.join(paths["analysis"], "risk.json"), risk)
         status["produced"].append("data/analysis/risk.json")
         dec = build_decompose(series, now, problems, paths)

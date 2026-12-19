@@ -24,9 +24,9 @@
 }());
 </script>
 <meta name="robots" content="noindex">
-<meta name="description" content="分析：總覽表、換匯助手、風險總表、相關矩陣、成本、拆解，以及只在瀏覽器裡算的集中度與私人倉庫的試算清單。">
+<meta name="description" content="分析：總覽表、換匯助手、風險總表、相關矩陣、成本、個股財報、拆解，以及只在瀏覽器裡算的集中度與私人倉庫的試算清單。">
 <title>分析 — InvestWatch</title>
-<link rel="stylesheet" href="css/style.css?v=20261109-1">
+<link rel="stylesheet" href="css/style.css?v=20261220-1">
 <style>
   /* 分析分頁自己的表格樣式（不動 css/style.css 既有的選擇器） */
   .ana-page h2 { margin-top: 28px; border-bottom: 1px solid var(--line); padding-bottom: 4px; font-size: 18px; }
@@ -90,6 +90,16 @@
   .ana-page tr.ov-detail > td { background: var(--bg); padding: 4px 12px 14px; }
   .ana-page .ov-detail-grid { position: sticky; left: 12px; display: grid; grid-template-columns: 1fr; gap: 0 10px; }
   @media (min-width: 900px) { .ana-page .ov-detail-grid { grid-template-columns: repeat(3, 1fr); align-items: start; } }
+  /* 財報（FS1）：單季 EPS 的長條、推算的標記；從卡片的「見分析分頁」跳進來時標題不要被頁首蓋住 */
+  .ana-page section#fundamentals { scroll-margin-top: 96px; }
+  .ana-page .fs-asset { margin-bottom: 18px; }
+  .ana-page .fs-bars { max-width: 520px; margin: 8px 0 10px; font-size: 12.5px; }
+  .ana-page .fs-bar-row { display: grid; grid-template-columns: 62px 1fr 84px; gap: 8px; align-items: center; padding: 2px 0; }
+  .ana-page .fs-bar { height: 12px; background: var(--bg-soft); border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
+  .ana-page .fs-bar i { display: block; height: 100%; background: var(--accent); }
+  .ana-page .fs-bar i.neg { background: var(--text-faint); }
+  .ana-page .fs-bar-v { text-align: right; font-variant-numeric: tabular-nums; }
+  .ana-page .fs-tag { display: inline-block; font-size: 11.5px; padding: 0 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg-soft); }
   /* 相關矩陣下面「每個標的一句」 */
   .ana-page ul.plain-list { list-style: none; padding-left: 0; margin: 6px 0 14px; font-size: 12.5px; }
   .ana-page ul.plain-list li { padding: 5px 0; border-bottom: 1px dashed var(--line); }
@@ -120,6 +130,7 @@
   <section id="fx"></section>
   <section id="risk"></section>
   <section id="cost"></section>
+  <section id="fundamentals"></section>
   <section id="decompose"></section>
   <section id="concentration"></section>
   <section id="adhoc">
@@ -133,16 +144,16 @@
   </footer>
 </main>
 
-<script src="js/lock.js?v=20261109-1"></script>
-<script src="js/storage.js?v=20261109-1"></script>
-<script src="js/concentration.js?v=20261109-1"></script>
-<script src="js/indicators.js?v=20261109-1"></script>
-<script src="js/freshness.js?v=20261109-1"></script>
-<script src="js/plain.js?v=20261109-1"></script>
-<script src="js/glossary.js?v=20261109-1"></script>
-<script src="js/fxplan.js?v=20261109-1"></script>
-<script src="js/card-analysis.js?v=20261109-1"></script>
-<script src="js/analysis.js?v=20261109-1"></script>
+<script src="js/lock.js?v=20261220-1"></script>
+<script src="js/storage.js?v=20261220-1"></script>
+<script src="js/concentration.js?v=20261220-1"></script>
+<script src="js/indicators.js?v=20261220-1"></script>
+<script src="js/freshness.js?v=20261220-1"></script>
+<script src="js/plain.js?v=20261220-1"></script>
+<script src="js/glossary.js?v=20261220-1"></script>
+<script src="js/fxplan.js?v=20261220-1"></script>
+<script src="js/card-analysis.js?v=20261220-1"></script>
+<script src="js/analysis.js?v=20261220-1"></script>
 <script>AnalysisDebug.boot();</script>
 </body>
 </html>

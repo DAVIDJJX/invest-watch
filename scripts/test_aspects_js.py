@@ -21,6 +21,11 @@ test_aspects_js.py — 分析系列 A1-7：每張卡的「面向」（位置、�
   9. 數字由 scripts/analyze.py 在 15:30 那一輪算好放在 risk.json 的 trend，前端只照 JSON 換成三態與白話、不自己算；
      天數照 JSON 的 maDays／retDays；JSON 寫資料不足就照寫原因；risk.json 讀不到是「暫時讀不到」，不是資料不足。
   10. 這次的數字：一位小數、正負號、寫明不含息與資料日期；規則句以「規則：」開頭；兩個名詞在名詞解釋裡，RSI 補一句定位。
+  FS1（估值；對照組見 scripts/mutations_feature/FS1.json）：
+  11. 面向變成五個，估值排最後、只有個股有；本益比在自己近 10 年裡的百分位低於 20%＝本益比偏低、高於 80%＝本益比偏高、其餘＝中間；用色點不用天氣，
+      狀態詞不用「便宜／貴」那一組。三態與門檻由 scripts/analyze.py 判好放在 risk.json 的 fundamentals，前端只照 key 換字、不自己比。
+  12. 不是個股＝不適用（卡片不畫）；個股但這一版沒有來源＝資料不足（未接來源）；這一輪抓不到＝暫時讀不到；三種不混用。
+  13. 點開列出三個比率、近四季 EPS、ROE、最新月營收年增與 EPS 推算；推算的兩列資料標籤是「推算」；算不出來的照實寫資料不足與原因。
 """
 import os
 import re
@@ -47,7 +52,7 @@ class TestAspectsJs(unittest.TestCase):
 
     def test_page_really_ran(self):
         self.assertTrue(self.report.get("loaded"), "測試頁沒有載到 indicators／plain／glossary／card-analysis 其中一支")
-        self.assertEqual(self.report.get("total"), 27)
+        self.assertEqual(self.report.get("total"), 33)
 
     def test_aspects_order_word_number_rule(self):
         self.case("aspects_come_in_a_fixed_order_each_with_word_number_and_rule")
@@ -148,6 +153,29 @@ class TestAspectsJs(unittest.TestCase):
     def test_trend_no_trading_words(self):
         self.case("trend_has_no_trading_words_and_no_counting")
 
+    # ---- FS1：估值
+    def test_valuation_follows_the_state_key(self):
+        """對照組：前端自己拿百分位比門檻、或估值的圖示換成天氣 → 這一條會紅。"""
+        self.case("valuation_follows_the_state_key_in_the_analysis_file")
+
+    def test_valuation_detail(self):
+        """對照組：推算的那兩列沒有標「推算」→ 這一條會紅。"""
+        self.case("valuation_detail_lists_ratios_earnings_revenue_and_labelled_forecasts")
+
+    def test_valuation_three_kinds_of_no_state(self):
+        """對照組：未接來源寫成不適用、或抓不到寫成資料不足 → 這一條會紅。"""
+        self.case("valuation_not_applicable_no_source_and_unavailable_are_three_things")
+
+    def test_valuation_before_the_first_run(self):
+        self.case("valuation_before_the_first_run_says_what_is_missing")
+
+    def test_valuation_missing_pieces(self):
+        """對照組：推算不出來時還印數字 → 這一條會紅。"""
+        self.case("valuation_missing_pieces_are_said_out_loud")
+
+    def test_valuation_no_trading_words(self):
+        self.case("valuation_has_no_trading_words_and_no_counting")
+
 
 class TestAspectsWiring(unittest.TestCase):
     """檔案有沒有接對線：只看原始碼，不開瀏覽器。"""
@@ -188,7 +216,7 @@ class TestAspectsWiring(unittest.TestCase):
         ca = self.read("js/card-analysis.js")
         self.assertIn("var ASPECT_ORDER = ['position', 'risk', 'cost', 'trend'];", ca)
         self.assertIn("trend: trendAspect", ca)
-        block = ca[ca.index("  function trendAspect("):ca.index("  var BUILDERS = ")]
+        block = ca[ca.index("  function trendAspect("):ca.index("  /* ---- 估值（FS1）")]
         self.assertIn("var t = ctx.risk && ctx.risk.trend && ctx.risk.trend[asset.id];", block)
         self.assertIn("if (ctx.risk === null) { out.state = Pl.unavailable('trend'); return out; }", block)
         self.assertIn("out.state = Pl.trendState(t);", block)
@@ -198,6 +226,27 @@ class TestAspectsWiring(unittest.TestCase):
         app = self.read("js/app.js")
         self.assertIn("位置、風險、成本、趨勢：讀取中…", app)
         self.assertNotIn("位置、風險、成本：讀取中", app)
+
+    def test_valuation_is_wired_last_and_never_compares_thresholds(self):
+        """FS1：估值排最後；valuationAspect 只讀 risk.json 的 fundamentals，三態交給 Pl.valuationState（照 JSON 的 key），
+        這一段與 plain.js 的 valuationState 裡都沒有拿百分位比大小的寫法、沒有 20／80 這兩個門檻。"""
+        ca = self.read("js/card-analysis.js")
+        self.assertIn("  var ASPECT_ORDER = ['position', 'risk', 'cost', 'trend'];\n  ASPECT_ORDER.push('valuation');", ca)
+        self.assertIn("valuation: valuationAspect", ca)
+        block = ca[ca.index("  function valuationAspect("):ca.index("  var BUILDERS = ")]
+        self.assertIn("var fs = ctx.risk && ctx.risk.fundamentals;", block)
+        self.assertIn("if (ctx.risk === null) { out.state = Pl.unavailable('valuation'); return out; }", block)
+        self.assertIn("out.state = Pl.valuationState(e, th);", block)
+        for bad in ("Indicators", "ctx.points", "ctx.cost", "historyFailed", "fetch("):
+            self.assertNotIn(bad, block)
+        plain = self.read("js/plain.js")
+        state = plain[plain.index("  function valuationState("):plain.index("  /* 資料不足的三種說法")]
+        for src in (block, state):
+            self.assertIsNone(re.search(r"(?<![A-Za-z0-9])(20|80)(?![0-9])", src))                    # 門檻只在 scripts/analyze.py 一份
+            self.assertIsNone(re.search(r"pct\s*[<>]", src))                                          # 前端不拿百分位比大小
+        self.assertIn("ASPECTS.valuation.words[s.key]", state)
+        app = self.read("js/app.js")
+        self.assertNotIn("fundamentals", app)                                                         # 儀表板不為財報多抓任何檔
 
     def test_both_pages_use_the_same_aspects(self):
         app = self.read("js/app.js")

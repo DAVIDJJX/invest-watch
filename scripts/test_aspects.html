@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="utf-8">
-  <title>面向（位置、風險、成本、趨勢）離線測試頁</title>
+  <title>面向（位置、風險、成本、趨勢、估值）離線測試頁</title>
 </head>
 <body>
   <!-- 這一頁不連網、不讀資料檔：把假的行情、日線、risk／cost／fx 餵給 js/card-analysis.js 的 aspects()，逐題檢查每個面向的狀態、
@@ -31,7 +31,8 @@
       var VOCAB = { position: ['相對低檔區', '中性', '相對高檔區', '資料不足', '暫時讀不到'],
                     risk: ['平靜', '正常', '劇烈', '資料不足', '暫時讀不到'],
                     cost: ['便宜', '正常', '偏貴', '資料不足', '不適用', '暫時讀不到'],
-                    trend: ['向上', '持平', '向下', '資料不足', '暫時讀不到'] };
+                    trend: ['向上', '持平', '向下', '資料不足', '暫時讀不到'],
+                    valuation: ['本益比偏低', '中間', '本益比偏高', '資料不足', '不適用', '暫時讀不到'] };      // FS1：只有個股有；其他類別不適用
 
       /* 合成的日線（跟 scripts/test_indicators.html 同一個產生法，不是任何真實資料） */
       function series(kind, n) {
@@ -73,6 +74,41 @@
                              reason: '台銀不公布條塊的歷史牌價；本站自己累積的只有 12 個交易日，不夠算 200 日均線與 12 個月報酬', label: '單一來源' } },
         correlation: { window: '3 年（156 週）', label: '單一來源', matrix: {
           tw00646: { tw00646: { r: 1, n: 156 }, twii: { r: 0.9, n: 156, through: '2026-09-08' }, tw00679b: { r: 0.05, n: 156, through: '2026-09-08' }, fx_usd: { r: -0.35, n: 154, through: '2026-09-08' } } } } };
+      /* FS1：risk.json 的 fundamentals（scripts/analyze.py 在 15:30 那一輪算好的；這裡是假代號 9999 的假數字：
+         淨利率 10／20／30%、EPS 1／2／3、營收 40／50 億）。三態（state.key）是 Python 判的，前端只照它換字。 */
+      var FS_TH = { window: '10y', windowYears: 10, lowPct: 20, highPct: 80 };
+      function fsWin(p5, p10) {
+        return { '5y': { pct: p5, years: 5, n: 1200, from: '2021-09-24', through: '2026-09-23' }, '10y': { pct: p10, years: 10, n: 2400, from: '2016-09-24', through: '2026-09-23' } };
+      }
+      function fsOk(key, pct) {
+        var next = { q: '2026Q3', monthsActual: 2, revenue: 13000000000, epsLow: 1.3, epsMid: 2.6, epsHigh: 3.9,
+                     months: [ { month: '2026-07', revenue: 4000000000, kind: '已公布' }, { month: '2026-08', revenue: 5000000000, kind: '已公布' }, { month: '2026-09', revenue: 4000000000, kind: '代入' } ] };
+        return { status: 'ok', symbol: '9999', label: '單一來源',
+          valuation: { date: '2026-09-23', per: { value: 20, date: '2026-09-23', label: '單一來源', windows: fsWin(25, pct === undefined ? 50 : pct) },
+                       pbr: { value: 3, date: '2026-09-23', label: '單一來源', windows: fsWin(30, 40) },
+                       dividendYield: { value: 2, date: '2026-09-23', label: '單一來源', windows: fsWin(60, 70) } },
+          state: { key: key || 'mid', pct: pct === undefined ? 50 : pct, window: '10y' },
+          quarters: [ { q: '2026Q1', date: '2026-03-31', eps: 3, revenue: 10000000000, netIncomeParent: 3000000000, marginPct: 30 },
+                      { q: '2026Q2', date: '2026-06-30', eps: 2, revenue: 10000000000, netIncomeParent: 2000000000, marginPct: 20 } ],
+          ttm: { eps: 8, roePct: 20, label: '單一來源', quarters: ['2025Q3', '2025Q4', '2026Q1', '2026Q2'], through: '2026-06-30', equityFrom: '2025-06-30', equityThrough: '2026-06-30' },
+          revenue: { through: '2026-08', label: '單一來源', months: [ { month: '2026-07', revenue: 4000000000, yoyPct: 33.33 }, { month: '2026-08', revenue: 5000000000, yoyPct: 66.67 } ] },
+          forecast: { label: '推算', madeOn: '2026-09-24',
+                      basis: { statementsThrough: '2026Q2', revenueThrough: '2026-08', fillMonths: ['2026-06', '2026-07', '2026-08'], fillRevenue: 4000000000,
+                               margins: [ { q: '2025Q3', pct: 10 }, { q: '2025Q4', pct: 20 }, { q: '2026Q1', pct: 30 }, { q: '2026Q2', pct: 20 } ],
+                               marginLowPct: 10, marginMidPct: 20, marginHighPct: 30, shareCount: 1000000000, shareDate: '2026-06-30', parValue: 10, impliedEps: 2, reportedEps: 2 },
+                      nextQuarter: next,
+                      fullYear: { year: 2026, actual: [ { q: '2026Q1', eps: 3 }, { q: '2026Q2', eps: 2 } ], monthsActual: 8, epsLow: 7.5, epsMid: 10, epsHigh: 12.5,
+                                  forecast: [ { q: '2026Q3', monthsActual: 2, epsLow: 1.3, epsMid: 2.6, epsHigh: 3.9 }, { q: '2026Q4', monthsActual: 0, epsLow: 1.2, epsMid: 2.4, epsHigh: 3.6 } ] } },
+          pendingForecasts: { '2026Q3': { madeOn: '2026-09-24', monthsActual: 2, epsLow: 1.3, epsMid: 2.6, epsHigh: 3.9 } }, forecastLog: [] };
+      }
+      var FS_NONE = { status: 'notApplicable', reason: '這一類標的沒有財報（本益比、EPS 這些數字只有個股才有）' };
+      function fsBlock(entry) {
+        var assets = { usfake: { status: 'noSource', reason: '未接來源（這一版只有台股財報）' } };
+        ['gold_twd', 'gold_cny', 'gold_bar', 'gold_intl', 'twii', 'tw00646', 'tw00679b', 'btc', 'wti', 'fx_usd', 'fx_cny'].forEach(function (id) { assets[id] = FS_NONE; });
+        assets.tw2330 = entry || fsOk();
+        return { label: '單一來源', forecastLabel: '推算', thresholds: FS_TH, assets: assets };
+      }
+      RISK.fundamentals = fsBlock();
       function daily(n, value, last) {
         var out = [];
         for (var i = 0; i < n; i++) out.push({ d: '2026-08-' + ('0' + (i % 28 + 1)).slice(-2), g1000Pct: i === n - 1 && last !== undefined ? last : value + (i % 3 - 1) * 0.1 });
@@ -115,11 +151,11 @@
         Object.keys(ASSETS).forEach(function (id) { ALL[id] = CA.aspects(ASSETS[id], ctx()); });
 
         check('aspects_come_in_a_fixed_order_each_with_word_number_and_rule', function (p) {
-          same(p, '面向的順序', CA.ASPECT_ORDER.join('、'), 'position、risk、cost、trend');
+          same(p, '面向的順序', CA.ASPECT_ORDER.join('、'), 'position、risk、cost、trend、valuation');
           Object.keys(ALL).forEach(function (id) {
             var list = ALL[id];
-            if (!list || list.length !== 4) { p.push(id + '：應該有四個面向'); return; }
-            same(p, id + ' 的順序', list.map(function (a) { return a.aspect; }).join('、'), 'position、risk、cost、trend');
+            if (!list || list.length !== 5) { p.push(id + '：應該有五個面向'); return; }
+            same(p, id + ' 的順序', list.map(function (a) { return a.aspect; }).join('、'), 'position、risk、cost、trend、valuation');
             list.forEach(function (a) {
               var s = a.state, tag = id + '/' + a.aspect;
               if (!s) { p.push(tag + '：沒有狀態'); return; }
@@ -301,7 +337,9 @@
             same(p, c[0] + ' 的原因', a.state.because, c[1]);
             if (a.facts.length) p.push(c[0] + '：沒有給靜態費用表時，不適用的面向沒有數字可列');
             var strip = box(CA.strip(ASSETS[c[0]], ALL[c[0]]));
-            same(p, c[0] + ' 的卡片不畫成本那一個圖示', Array.prototype.map.call(strip.querySelectorAll('button.asp'), function (b) { return b.getAttribute('data-aspect'); }).join('、'), 'position、risk、trend');
+            // FS1：個股（tw2330）多一個估值的圖示；指數、加密貨幣、商品的估值也是不適用，一樣不畫
+            same(p, c[0] + ' 的卡片不畫成本那一個圖示', Array.prototype.map.call(strip.querySelectorAll('button.asp'), function (b) { return b.getAttribute('data-aspect'); }).join('、'),
+                 c[0] === 'tw2330' ? 'position、risk、trend、valuation' : 'position、risk、trend');
             if (strip.textContent.indexOf('不適用') >= 0) p.push(c[0] + '：卡片上不畫不適用的面向');
             var cell = box(CA.cell(a));
             same(p, c[0] + ' 的總覽表那一格', cell.textContent, '不適用');
@@ -350,7 +388,7 @@
           if (facts[0].querySelector('.ana-tag').textContent.indexOf('官方公告') < 0 || facts[0].querySelector('.ana-tag').textContent.indexOf('2026-09-25') < 0) p.push('固定費用那一列要有資料標籤與查核日期');
           // 卡片上還是不畫這個面向的圖示（卡片也拿不到靜態費用表）
           var strip = box(CA.strip(ASSETS.tw2330, list));
-          same(p, '卡片不畫成本那一個圖示（位置、風險、趨勢）', strip.querySelectorAll('button.asp').length, 3);
+          same(p, '卡片不畫成本那一個圖示（位置、風險、趨勢、估值）', strip.querySelectorAll('button.asp').length, 4);
           if (strip.textContent.indexOf('證券交易稅') >= 0) p.push('卡片的圖示列不該出現不適用面向的內容');
           // 沒有它的項目（指數）、或沒有給費用表：不適用照舊只有原因
           same(p, '表裡沒有它的項目', of(CA.aspects(ASSETS.twii, ctx(null, { staticCosts: SC })), 'cost').facts.length, 0);
@@ -445,7 +483,7 @@
                 var v = f.querySelector('.asp-v'), line = f.querySelector('.plain-line'), tg = f.querySelector('.ana-tag');
                 if (!v || !v.textContent.trim()) p.push(tag + '：有一列沒有數字');
                 if (!line || !line.textContent.trim()) p.push(tag + '：有一個數字下面沒有白話（' + (f.querySelector('.asp-k') || {}).textContent + '）');
-                if (!tg || !/(估算|單一來源|有對照|多來源一致|日線|官方公告)/.test(tg.textContent)) p.push(tag + '：有一列沒有資料標籤（' + (tg && tg.textContent) + '）');
+                if (!tg || !/(估算|單一來源|有對照|多來源一致|日線|官方公告|推算)/.test(tg.textContent)) p.push(tag + '：有一列沒有資料標籤（' + (tg && tg.textContent) + '）');
               });
               if (a.facts.length && !d.querySelector('.asp-dates')) p.push(tag + '：沒有資料日期');
               if (a.facts.length && !/\d{4}-\d{2}-\d{2}/.test(d.querySelector('.asp-dates').textContent)) p.push(tag + '：資料日期不是日期');
@@ -721,6 +759,146 @@
           ['count', 'total', 'summary', 'score', 'tally', 'countStates', 'sumStates'].forEach(function (k) {
             if (typeof P[k] !== 'undefined' || typeof CA[k] !== 'undefined') p.push('不該有加總用的函式：' + k);
           });
+        });
+
+        /* ======================================================== FS1：估值（只有個股；本益比在自己近 10 年裡的百分位）
+           數字、三態與推算都是 scripts/analyze.py 在 15:30 那一輪算好放在 risk.json 的 fundamentals；這裡餵假的那一塊，
+           檢查前端只是照 JSON 換成狀態詞與白話、不自己比門檻。門檻 20／80 的邊界在 scripts/test_analyze.py 測。 */
+        var V_RULE = '規則：本益比在自己近 10 年的百分位低於 20%＝本益比偏低、高於 80%＝本益比偏高、其餘＝中間。都是跟它自己的過去比，只描述狀態，不是判斷。';
+        function valOf(entry, a, over) {
+          a = a || ASSETS.tw2330;
+          var risk = clone(RISK);
+          if (entry !== undefined) risk.fundamentals.assets[a.id] = entry;
+          return of(CA.aspects(a, ctx(T10, Object.assign({ risk: risk }, over || {}))), 'valuation');
+        }
+
+        check('valuation_follows_the_state_key_in_the_analysis_file', function (p) {
+          /* 對照組：前端自己拿百分位比門檻、或估值的圖示換成天氣 → 這一條會紅。 */
+          var low = valOf(fsOk('low', 12.3)), mid = valOf(fsOk('mid', 50)), high = valOf(fsOk('high', 91));
+          same(p, '三態', [low, mid, high].map(function (a) { return a.state.key + '／' + a.state.word; }).join('｜'), 'low／本益比偏低｜mid／中間｜high／本益比偏高');
+          same(p, '這次的數字', low.state.because, '本益比 20.0 倍，近 10 年有 12% 的日子比現在低（資料到 2026-09-23） → 本益比偏低');
+          same(p, '規則', low.state.rule, V_RULE);
+          same(p, '圖示是色點', low.state.icon + '／' + mid.state.icon + '／' + high.state.icon, 'dot／dot／dot');
+          same(p, '附註寫明跟誰比', high.state.note, '跟自己過去比');
+          same(p, '面向名稱', low.name + '／' + low.aspect, '估值／valuation');
+          same(p, 'JSON 說偏高就是偏高（就算百分位的數字很低）', valOf(fsOk('high', 5)).state.word, '本益比偏高');
+          var other = clone(RISK); other.fundamentals.thresholds = { window: '10y', windowYears: 10, lowPct: 30, highPct: 70 };
+          same(p, '門檻的數字照 JSON', of(CA.aspects(ASSETS.tw2330, ctx(T10, { risk: other })), 'valuation').state.rule,
+               '規則：本益比在自己近 10 年的百分位低於 30%＝本益比偏低、高於 70%＝本益比偏高、其餘＝中間。都是跟它自己的過去比，只描述狀態，不是判斷。');
+          same(p, '日線只有 10 點也不影響（它只看分析檔）', mid.state.key, 'mid');
+          var chip = box(CA.strip(ASSETS.tw2330, [high])).querySelector('button.asp[data-aspect="valuation"]');
+          same(p, '卡片上的圖示', chip.textContent, '估值本益比偏高跟自己過去比');
+          same(p, '總覽表那一格', box(CA.cell(low)).querySelector('.asp-cell').getAttribute('data-state'), 'low');
+        });
+
+        check('valuation_detail_lists_ratios_earnings_revenue_and_labelled_forecasts', function (p) {
+          /* 對照組：推算的那兩列沒有標「推算」、或少了連到分析分頁的那一行 → 這一條會紅。 */
+          var a = valOf(fsOk());
+          same(p, '列的項目', a.facts.map(function (f) { return f.k; }).join('｜'),
+               '本益比｜股價淨值比｜殖利率｜近四季 EPS｜ROE（近四季）｜最新月營收年增｜下一季 EPS（推算）｜全年 EPS（推算）');
+          same(p, '數字', a.facts.map(function (f) { return f.v; }).join('｜'), '20.00 倍｜3.00 倍｜2.00%｜8.00 元｜20.00%｜+66.7%｜1.30～3.90 元｜7.50～12.50 元');
+          same(p, '資料標籤', a.facts.map(function (f) { return f.label; }).join('｜'), '單一來源｜單一來源｜單一來源｜單一來源｜單一來源｜單一來源｜推算｜推算');
+          same(p, '資料日期', a.facts.map(function (f) { return f.date; }).join('｜'), '2026-09-23｜2026-09-23｜2026-09-23｜2026-06-30｜2026-06-30｜2026-08｜2026-09-24｜2026-09-24');
+          same(p, '本益比的附註', a.facts[0].note, '近 5 年第 25 百分位、近 10 年第 50 百分位');
+          same(p, '本益比的白話', a.facts[0].plain, '股價大約是最近四季每股盈餘的 20.0 倍；過去 10 年有 50% 的日子比現在低。');
+          same(p, '殖利率的白話', a.facts[2].plain, '照最近一年配的現金股利，每 100 元的股價一年配 2.00 元；過去 10 年有 70% 的日子比現在低。');
+          same(p, '近四季的附註', a.facts[3].note, '2025Q3、2025Q4、2026Q1、2026Q2 四季相加');
+          same(p, 'ROE 的附註', a.facts[4].note, '期初 2025-06-30、期末 2026-06-30 的權益取平均');
+          same(p, '月營收的附註', a.facts[5].note, '2026-08 營收 50.0 億元');
+          same(p, '下一季的附註', a.facts[6].note, '中間 2.60 元；淨利率取近 4 季的最低／平均／最高（10.00%／20.00%／30.00%）');
+          same(p, '下一季的白話', a.facts[6].plain, '2026Q3 的每股盈餘照規則推算是 1.30～3.90 元（中間 2.60 元）：3 個月裡有 2 個月用已公布的營收，其餘用最近幾個月的平均代入。這是推算，不是公布的數字。');
+          same(p, '全年的白話', a.facts[7].plain, '2026 全年的每股盈餘照規則推算是 7.50～12.50 元（中間 10.00 元）：12 個月裡有 8 個月用已公布的營收，其餘用最近幾個月的平均代入。這是推算，不是公布的數字。');
+          same(p, '連到分析分頁', a.extra[0].link.href + '｜' + a.extra[0].link.text, 'analysis.html#fundamentals｜見分析分頁');
+          same(p, '資料日期那一行', a.dates, '估值的資料日期：三個比率 2026-09-23（來源每天算好的值，15:30 那一輪拿到的通常是前一個交易日的）；季報到 2026Q2、月營收到 2026-08。標「推算」的是照規則算的，不是公布的數字。');
+          var d = box(CA.detail(a));
+          var tags = Array.prototype.map.call(d.querySelectorAll('.asp-fact .ana-tag'), function (t) { return t.textContent; });
+          same(p, '畫面上推算那兩列的標籤', tags.slice(6).join('｜'), '推算 · 2026-09-24｜推算 · 2026-09-24');
+          var terms = Array.prototype.map.call(d.querySelectorAll('button.term'), function (b) { return b.getAttribute('data-term'); });
+          same(p, '名詞可以點', terms.join('｜'), '本益比｜股價淨值比｜殖利率｜EPS｜ROE｜月營收年增｜推算｜推算');
+          same(p, '細節印出規則', d.querySelector('.asp-rule').textContent, V_RULE);
+          if (!d.querySelector('.asp-extra a[href="analysis.html#fundamentals"]')) p.push('細節裡沒有連到分析分頁的連結');
+          var relabel = clone(RISK); relabel.fundamentals.forecastLabel = '測試標記';
+          same(p, '推算的標記照 JSON', of(CA.aspects(ASSETS.tw2330, ctx(T10, { risk: relabel })), 'valuation').facts[6].label, '測試標記');
+        });
+
+        check('valuation_not_applicable_no_source_and_unavailable_are_three_things', function (p) {
+          /* 對照組：未接來源寫成不適用、或抓不到寫成資料不足 → 這一條會紅。 */
+          ['tw00646', 'tw00679b', 'twii', 'gold_twd', 'gold_bar', 'fx_usd', 'btc', 'wti'].forEach(function (id) {
+            var a = of(ALL[id], 'valuation');
+            same(p, id + ' 的估值', a.state.key + '／' + a.state.word, 'none／不適用');
+            same(p, id + ' 的原因', a.state.because, '這一類標的沒有財報（本益比、EPS 這些數字只有個股才有）');
+            if (a.facts.length) p.push(id + '：不適用就不該列數字');
+            if (box(CA.strip(ASSETS[id], ALL[id])).querySelector('button.asp[data-aspect="valuation"]')) p.push(id + '：卡片上不畫不適用的估值');
+            var cell = box(CA.cell(a));
+            same(p, id + ' 的總覽表那一格', cell.textContent, '不適用');
+            if (cell.querySelector('svg')) p.push(id + '：不適用那一格不該有圖示');
+          });
+          var us = of(CA.aspects(asset('usfake', 'yahoo'), ctx()), 'valuation');
+          same(p, '美股個股：未接來源是資料不足', us.state.key + '／' + us.state.word + '／' + us.state.because, 'na／資料不足／未接來源（這一版只有台股財報）');
+          same(p, '未接來源也印規則', us.state.rule, V_RULE);
+          if (!box(CA.strip(asset('usfake', 'yahoo'), [us])).querySelector('button.asp[data-aspect="valuation"][data-state="na"]')) p.push('未接來源要畫資料不足的圖示');
+          var gone = valOf({ status: 'unavailable', symbol: '9999', reason: '這一輪抓不到財報（假的失敗 HTTP 500）；不換來源、不沿用舊數字', pendingForecasts: {}, forecastLog: [] });
+          same(p, '這一輪抓不到', gone.state.key + '／' + gone.state.word + '／' + gone.state.because, 'error／暫時讀不到／分析資料暫時讀不到');
+          if (gone.facts.length) p.push('抓不到就不該列任何數字');
+          if (!box(CA.strip(ASSETS.tw2330, [gone])).querySelector('.asp-missing')) p.push('抓不到時圖示列下面要寫「分析資料暫時讀不到」');
+          var norisk = of(CA.aspects(ASSETS.tw2330, ctx(null, { risk: null })), 'valuation');
+          same(p, 'risk.json 讀不到', norisk.state.key + '／' + norisk.state.word, 'error／暫時讀不到');
+          same(p, '分析檔裡沒有這一筆', valOf(undefined, asset('brandnew', 'yahoo')).state.because, '分析檔裡還沒有這個標的的財報');
+        });
+
+        check('valuation_before_the_first_run_says_what_is_missing', function (p) {
+          /* 剛上線到第一次 15:30 之間，risk.json 還是舊的、沒有財報那一塊：個股是資料不足，其他類別不適用。
+             對照組：舊檔時個股寫成不適用 → 這一條會紅。 */
+          var old = clone(RISK); delete old.fundamentals;
+          function v(a) { return of(CA.aspects(a, ctx(null, { risk: old })), 'valuation').state; }
+          same(p, '個股', v(ASSETS.tw2330).key + '／' + v(ASSETS.tw2330).because, 'na／分析檔裡還沒有財報這一塊，15:30 那一輪跑過之後才有');
+          same(p, '個股也印規則', v(ASSETS.tw2330).rule.indexOf('規則：'), 0);
+          ['tw00646', 'twii', 'btc', 'fx_usd'].forEach(function (id) { same(p, id + '（分析檔寫著類別）', v(ASSETS[id]).key, 'none'); });
+          ['gold_twd', 'gold_cny', 'gold_bar'].forEach(function (id) { same(p, id + '（從標的的型別就知道不是個股）', v(ASSETS[id]).key, 'none'); });
+          same(p, '不知道是哪一類', v(asset('brandnew', 'yahoo')).key + '／' + v(asset('brandnew', 'yahoo')).because, 'na／分析檔裡還沒有這個標的，不知道它是哪一類');
+        });
+
+        check('valuation_missing_pieces_are_said_out_loud', function (p) {
+          /* 對照組：算不出來的那一格留空白、或推算不出來時還印數字 → 這一條會紅。 */
+          var e = fsOk('na');
+          e.state = { key: 'na', reason: '資料不足：近 10 年的視窗裡，資料從 2018-01-01 才開始（不到視窗的 90%）' };
+          e.valuation.per.windows['10y'] = { pct: null, years: 10, n: 800, from: '2018-01-01', through: '2026-09-23', reason: e.state.reason };
+          e.ttm = { eps: null, roePct: null, label: '單一來源', reason: '資料不足：近 4 季缺 2025Q4', roeReason: '資料不足：近 4 季缺 2025Q4' };
+          e.revenue = { months: [ { month: '2026-08', revenue: 5000000000, yoyPct: null, yoyReason: '資料不足：沒有去年同月（2025-08）的營收' } ], through: '2026-08', label: '單一來源' };
+          e.forecast = { reason: '資料不足：近 4 季的營收或歸屬母公司淨利不齊，算不出淨利率' };
+          var a = valOf(e);
+          same(p, '狀態', a.state.key + '／' + a.state.because, 'na／資料不足：近 10 年的視窗裡，資料從 2018-01-01 才開始（不到視窗的 90%）');
+          same(p, '本益比照樣列現在的值', a.facts[0].v + '｜' + a.facts[0].note, '20.00 倍｜近 5 年第 25 百分位、近 10 年資料不足');
+          same(p, '本益比的白話照實寫排不出位置', a.facts[0].plain, '股價大約是最近四季每股盈餘的 20.0 倍；歷史還不夠長，排不出它在自己過去的位置。');
+          same(p, '近四季', a.facts[3].v + '｜' + a.facts[3].note + '｜' + a.facts[3].plain, '資料不足｜資料不足：近 4 季缺 2025Q4｜資料不足');
+          same(p, 'ROE', a.facts[4].v + '｜' + a.facts[4].note + '｜' + a.facts[4].plain, '資料不足｜資料不足：近 4 季缺 2025Q4｜資料不足');
+          same(p, '年增率', a.facts[5].v + '｜' + a.facts[5].note, '資料不足｜2026-08 營收 50.0 億元；資料不足：沒有去年同月（2025-08）的營收');
+          same(p, '推算（下一季）', a.facts[6].v + '｜' + a.facts[6].note + '｜' + a.facts[6].plain, '資料不足｜資料不足：近 4 季的營收或歸屬母公司淨利不齊，算不出淨利率｜資料不足');
+          same(p, '推算（全年）', a.facts[7].v + '｜' + a.facts[7].plain, '資料不足｜資料不足');
+          var half = fsOk();
+          half.forecast.fullYear = { year: 2026, reason: '資料不足：缺 2026Q1 的季報，全年加不起來' };
+          var h = valOf(half);
+          same(p, '全年加不起來、下一季照算', h.facts[6].v + '｜' + h.facts[7].v + '｜' + h.facts[7].note, '1.30～3.90 元｜資料不足｜資料不足：缺 2026Q1 的季報，全年加不起來');
+          var d = box(CA.detail(a));
+          Array.prototype.forEach.call(d.querySelectorAll('.asp-fact'), function (f) {
+            if (!f.querySelector('.plain-line') || !f.querySelector('.plain-line').textContent.trim()) p.push('有一列下面沒有白話：' + f.querySelector('.asp-k').textContent);
+          });
+        });
+
+        check('valuation_has_no_trading_words_and_no_counting', function (p) {
+          /* 對照組：估值的字眼用了帶方向的交易用語、「便宜／貴」、或加總 → 這一條會紅。 */
+          var text = [V_RULE, P.valuationRule(), P.ASPECTS.valuation.rule].join('\n');
+          ['本益比', '股價淨值比', '殖利率', 'EPS', 'ROE', '月營收年增', '推算'].forEach(function (t) { text += '\n' + window.Glossary.define(t); });
+          [fsOk('low', 5), fsOk('mid', 50), fsOk('high', 95), { status: 'noSource', reason: '未接來源（這一版只有台股財報）' }, { status: 'unavailable' }, FS_NONE].forEach(function (e) {
+            var a = valOf(e);
+            text += '\n' + box(CA.strip(ASSETS.tw2330, [a]) + CA.detail(a) + CA.cell(a)).textContent;
+            if (VOCAB.valuation.indexOf(a.state.word) < 0) p.push('不在詞表裡的狀態詞「' + a.state.word + '」');
+            if (/便宜|偏貴/.test(a.state.word + a.state.because + a.state.rule)) p.push('估值的狀態不用「便宜／貴」那一組字');
+          });
+          BANNED.forEach(function (w) { if (text.indexOf(w) >= 0) p.push('出現「' + w + '」'); });
+          if (COUNTING.test(text)) p.push('出現面向計數：' + COUNTING.exec(text)[0]);
+          if (/\d+\s*分\b/.test(text)) p.push('出現「N 分」這種寫法');
+          if (/目標價|停損|進場|出場/.test(text)) p.push('出現價位或進出的字眼');
         });
       }
       document.getElementById('result').textContent = JSON.stringify({ loaded: loaded, total: results.length, results: results });

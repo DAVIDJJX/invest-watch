@@ -1,0 +1,448 @@
+[
+ {
+  "id": "F-FS1-01",
+  "desc": "月營收的月份改看 date 欄：整排錯一個月（date 是次月 1 日）",
+  "file": "scripts/analyze.py",
+  "old": "y, m = int(r.get(\"revenue_year\")), int(r.get(\"revenue_month\"))",
+  "new": "y, m = int(str(r.get(\"date\"))[:4]), int(str(r.get(\"date\"))[5:7])",
+  "tests": [
+   "scripts/test_analyze.py",
+   "-k",
+   "test_month_comes_from_revenue_year_and_month_not_from_date"
+  ]
+ },
+ {
+  "id": "F-FS1-02",
+  "desc": "還沒結束的月份也收：偷看未來",
+  "file": "scripts/analyze.py",
+  "old": " or (y, m) >= this_month:",
+  "new": ":",
+  "tests": [
+   "scripts/test_analyze.py",
+   "-k",
+   "test_unfinished_months_are_never_used"
+  ]
+ },
+ {
+  "id": "F-FS1-03",
+  "desc": "還沒結束的季也收進季報",
+  "file": "scripts/analyze.py",
+  "old": "if yq is None or parse_day(day) >= today or not fs_num(vals.get(\"EPS\")):",
+  "new": "if yq is None or not fs_num(vals.get(\"EPS\")):",
+  "tests": [
+   "scripts/test_analyze.py",
+   "-k",
+   "test_only_finished_quarter_ends_with_eps_are_kept"
+  ]
+ },
+ {
+  "id": "F-FS1-04",
+  "desc": "推算的淨利率少看一季",
+  "file": "scripts/analyze.py",
+  "old": "FS_MARGIN_QUARTERS = 4 ",
+  "new": "FS_MARGIN_QUARTERS = 3 ",
+  "tests": [
+   "scripts/test_analyze.py",
+   "-k",
+   "test_two_months_published"
+  ]
+ },
+ {
+  "id": "F-FS1-05",
+  "desc": "還沒公布的月份改用最近 2 個月平均代入",
+  "file": "scripts/analyze.py",
+  "old": "FS_FILL_MONTHS = 3 ",
+  "new": "FS_FILL_MONTHS = 2 ",
+  "tests": [
+   "scripts/test_analyze.py",
+   "-k",
+   "test_two_months_published"
+  ]
+ },
+ {
+  "id": "F-FS1-06",
+  "desc": "估值的低門檻 20 改成 25",
+  "file": "scripts/analyze.py",
+  "old": "FS_PER_LOW_PCT = 20.0 ",
+  "new": "FS_PER_LOW_PCT = 25.0 ",
+  "tests": [
+   "scripts/test_analyze.py",
+   "-k",
+   "test_thresholds_are_the_only_copy"
+  ]
+ },
+ {
+  "id": "F-FS1-07",
+  "desc": "估值的高門檻 80 改成 75",
+  "file": "scripts/analyze.py",
+  "old": "FS_PER_HIGH_PCT = 80.0 ",
+  "new": "FS_PER_HIGH_PCT = 75.0 ",
+  "tests": [
+   "scripts/test_analyze.py",
+   "-k",
+   "test_thresholds_are_the_only_copy"
+  ]
+ },
+ {
+  "id": "F-FS1-08",
+  "desc": "剛好等於低門檻也算本益比偏低",
+  "file": "scripts/analyze.py",
+  "old": "\"low\" if pct < FS_PER_LOW_PCT else",
+  "new": "\"low\" if pct <= FS_PER_LOW_PCT else",
+  "tests": [
+   "scripts/test_analyze.py",
+   "-k",
+   "test_state_boundaries"
+  ]
+ },
+ {
+  "id": "F-FS1-09",
+  "desc": "剛好等於高門檻也算本益比偏高",
+  "file": "scripts/analyze.py",
+  "old": "\"high\" if pct > FS_PER_HIGH_PCT else",
+  "new": "\"high\" if pct >= FS_PER_HIGH_PCT else",
+  "tests": [
+   "scripts/test_analyze.py",
+   "-k",
+   "test_state_boundaries"
+  ]
+ },
+ {
+  "id": "F-FS1-10",
+  "desc": "百分位把跟現在一樣的日子也算進去",
+  "file": "scripts/analyze.py",
+  "old": "sum(1 for x in xs if x < value)",
+  "new": "sum(1 for x in xs if x <= value)",
+  "tests": [
+   "scripts/test_analyze.py",
+   "-k",
+   "test_percentile_counts_only_days_below_inside_the_window"
+  ]
+ },
+ {
+  "id": "F-FS1-11",
+  "desc": "視窗涵蓋不到九成也硬算百分位",
+  "file": "scripts/analyze.py",
+  "old": "if have < (end - start).days * MIN_COVERAGE:",
+  "new": "if not win:",
+  "tests": [
+   "scripts/test_analyze.py",
+   "-k",
+   "test_window_without_enough_history_is_insufficient"
+  ]
+ },
+ {
+  "id": "F-FS1-12",
+  "desc": "來源寫 0 的本益比也當成一個值",
+  "file": "scripts/analyze.py",
+  "old": "return fs_num(v) and (v >= 0 if zero_ok else v > 0)",
+  "new": "return fs_num(v)",
+  "tests": [
+   "scripts/test_analyze.py",
+   "-k",
+   "test_zero_or_blank_ratio_is_not_a_value"
+  ]
+ },
+ {
+  "id": "F-FS1-13",
+  "desc": "近四季缺一季時拿手上有的季硬加",
+  "file": "scripts/analyze.py",
+  "old": "need = sorted(li - k for k in range(FS_TTM_QUARTERS))",
+  "new": "need = sorted(quarters)[-FS_TTM_QUARTERS:]",
+  "tests": [
+   "scripts/test_analyze.py",
+   "-k",
+   "test_missing_quarter_is_not_filled_in"
+  ]
+ },
+ {
+  "id": "F-FS1-14",
+  "desc": "ROE 只除期末權益",
+  "file": "scripts/analyze.py",
+  "old": "/ ((begin + end) / 2.0) * 100.0",
+  "new": "/ float(end) * 100.0",
+  "tests": [
+   "scripts/test_analyze.py",
+   "-k",
+   "test_roe_uses_the_average_of_opening_and_closing_equity"
+  ]
+ },
+ {
+  "id": "F-FS1-15",
+  "desc": "股數對不上公布的 EPS 也照樣推算",
+  "file": "scripts/analyze.py",
+  "old": "if not last[\"eps\"] or abs(implied / last[\"eps\"] - 1.0) * 100.0 > FS_SHARE_CHECK_PCT:",
+  "new": "if not last[\"eps\"]:",
+  "tests": [
+   "scripts/test_analyze.py",
+   "-k",
+   "test_share_count_that_does_not_reproduce_the_reported_eps_stops_the_forecast"
+  ]
+ },
+ {
+  "id": "F-FS1-16",
+  "desc": "推算那一筆不帶「推算」的標記",
+  "file": "scripts/analyze.py",
+  "old": "out = {\"label\": LABEL_FORECAST, \"madeOn\": made_on,",
+  "new": "out = {\"madeOn\": made_on,",
+  "tests": [
+   "scripts/test_analyze.py",
+   "-k",
+   "test_forecast_always_carries_its_label"
+  ]
+ },
+ {
+  "id": "F-FS1-17",
+  "desc": "同一季的推算對帳記第二次",
+  "file": "scripts/analyze.py",
+  "old": "if name in logged or not all(",
+  "new": "if not all(",
+  "tests": [
+   "scripts/test_analyze.py",
+   "-k",
+   "test_log_is_append_only"
+  ]
+ },
+ {
+  "id": "F-FS1-18",
+  "desc": "推算對帳一律寫成落在區間內",
+  "file": "scripts/analyze.py",
+  "old": "\"inRange\": f0[\"epsLow\"] <= actual[\"eps\"] <= f0[\"epsHigh\"]",
+  "new": "\"inRange\": True",
+  "tests": [
+   "scripts/test_analyze.py",
+   "-k",
+   "test_pending_forecast_is_logged_once_the_quarter_is_published"
+  ]
+ },
+ {
+  "id": "F-FS1-19",
+  "desc": "這一輪抓不到時沿用上一輪的數字",
+  "file": "scripts/analyze.py",
+  "old": "            msg = sanitize(e)\n            out[\"assets\"][aid] = dict({\"status\": \"unavailable\", \"symbol\": code,",
+  "new": "            msg = sanitize(e)\n            out[\"assets\"][aid] = old if old else dict({\"status\": \"unavailable\", \"symbol\": code,",
+  "tests": [
+   "scripts/test_analyze.py",
+   "-k",
+   "test_failed_source_is_unavailable_not_insufficient_and_keeps_no_old_numbers"
+  ]
+ },
+ {
+  "id": "F-FS1-20",
+  "desc": "FinMind 在 HTTP 200 裡回報失敗也當成功",
+  "file": "scripts/analyze.py",
+  "old": "if j.get(\"msg\") != \"success\" or j.get(\"status\") != 200:",
+  "new": "if False:",
+  "tests": [
+   "scripts/test_analyze.py",
+   "-k",
+   "test_finmind_error_inside_http_200_is_a_failure"
+  ]
+ },
+ {
+  "id": "F-FS1-21",
+  "desc": "美股個股寫成不適用（應該是未接來源）",
+  "file": "scripts/analyze.py",
+  "old": "return m.group(1) if m else \"\"",
+  "new": "return m.group(1) if m else None",
+  "tests": [
+   "scripts/test_analyze.py",
+   "-k",
+   "test_every_asset_gets_one_of_the_four_statuses"
+  ]
+ },
+ {
+  "id": "F-FS1-22",
+  "desc": "財報抓不到沒有記進這一輪的錯誤",
+  "file": "scripts/analyze.py",
+  "old": "        problems += fs_problems\n",
+  "new": "        pass\n",
+  "tests": [
+   "scripts/test_analyze.py",
+   "-k",
+   "test_failed_fetch_reaches_risk_problems_and_status_errors"
+  ]
+ },
+ {
+  "id": "F-FS1-23",
+  "desc": "離線時沒有上一輪可沿用也不寫暫時讀不到",
+  "file": "scripts/analyze.py",
+  "old": "\"reason\": \"offline：沒有連網，這一輪沒有抓財報\"}, **kept)",
+  "new": "\"reason\": \"offline：沒有連網，這一輪沒有抓財報\"}, **kept) if False else {\"status\": \"noSource\", \"reason\": FS_NO_SOURCE}",
+  "tests": [
+   "scripts/test_analyze.py",
+   "-k",
+   "test_offline_makes_no_request_and_reuses_the_last_good_entry",
+   "-k",
+   "test_offline_run_writes_the_block_into_risk_json_and_no_new_file"
+  ]
+ },
+ {
+  "id": "F-FS1-24",
+  "desc": "文件把估值的低門檻寫成 25%",
+  "file": "docs/ANALYSIS.md",
+  "old": "低於 20%＝**本益比偏低**",
+  "new": "低於 25%＝**本益比偏低**",
+  "tests": [
+   "scripts/test_analyze.py",
+   "-k",
+   "test_state_thresholds"
+  ]
+ },
+ {
+  "id": "F-FS1-25",
+  "desc": "估值的狀態詞換回便宜／貴那一組",
+  "file": "js/plain.js",
+  "old": "words: { low: '本益比偏低', mid: '中間', high: '本益比偏高' }",
+  "new": "words: { low: '偏便宜', mid: '中間', high: '偏貴' }",
+  "tests": [
+   "scripts/test_aspects_js.py",
+   "-k",
+   "test_valuation_follows_the_state_key",
+   "-k",
+   "test_valuation_no_trading_words"
+  ]
+ },
+ {
+  "id": "F-FS1-26",
+  "desc": "估值的圖示改用天氣",
+  "file": "js/plain.js",
+  "old": "valuation:  { name: '估值', icon: 'dot',",
+  "new": "valuation:  { name: '估值', icon: 'weather',",
+  "tests": [
+   "scripts/test_aspects_js.py",
+   "-k",
+   "test_valuation_follows_the_state_key"
+  ]
+ },
+ {
+  "id": "F-FS1-27",
+  "desc": "這一輪抓不到在前端寫成資料不足",
+  "file": "js/plain.js",
+  "old": "if (e.status !== 'ok') return unavailable('valuation');",
+  "new": "if (e.status !== 'ok') return insufficient('valuation', e.reason || NA, rule);",
+  "tests": [
+   "scripts/test_aspects_js.py",
+   "-k",
+   "test_valuation_three_kinds_of_no_state"
+  ]
+ },
+ {
+  "id": "F-FS1-28",
+  "desc": "未接來源在前端寫成不適用",
+  "file": "js/plain.js",
+  "old": "if (e.status === 'noSource') return insufficient('valuation', e.reason || NA, rule);",
+  "new": "if (e.status === 'noSource') return notApplicable('valuation', e.reason);",
+  "tests": [
+   "scripts/test_aspects_js.py",
+   "-k",
+   "test_valuation_three_kinds_of_no_state"
+  ]
+ },
+ {
+  "id": "F-FS1-29",
+  "desc": "面向清單少了估值",
+  "file": "js/card-analysis.js",
+  "old": "  ASPECT_ORDER.push('valuation');",
+  "new": "  // ASPECT_ORDER.push('valuation');",
+  "tests": [
+   "scripts/test_aspects_js.py",
+   "-k",
+   "test_valuation_follows_the_state_key"
+  ]
+ },
+ {
+  "id": "F-FS1-30",
+  "desc": "舊的分析檔時個股的估值寫成不適用",
+  "file": "js/card-analysis.js",
+  "old": "if (cls === 'stock') out.state = Pl.insufficient('valuation', '分析檔裡還沒有財報這一塊，15:30 那一輪跑過之後才有', Pl.valuationRule());",
+  "new": "if (cls === 'stock') out.state = Pl.notApplicable('valuation', VALUATION_NOT_APPLICABLE);",
+  "tests": [
+   "scripts/test_aspects_js.py",
+   "-k",
+   "test_valuation_before_the_first_run"
+  ]
+ },
+ {
+  "id": "F-FS1-31",
+  "desc": "卡片上推算那兩列的資料標籤不寫推算",
+  "file": "js/card-analysis.js",
+  "old": "v: ok ? num(d.epsLow, 2) + '～' + num(d.epsHigh, 2) + ' 元' : '資料不足', label: label, date: madeOn || '',",
+  "new": "v: ok ? num(d.epsLow, 2) + '～' + num(d.epsHigh, 2) + ' 元' : '資料不足', label: '單一來源', date: madeOn || '',",
+  "tests": [
+   "scripts/test_aspects_js.py",
+   "-k",
+   "test_valuation_detail"
+  ]
+ },
+ {
+  "id": "F-FS1-32",
+  "desc": "分析頁的推算不掛「推算」的標記",
+  "file": "js/analysis.js",
+  "old": "var tag = '<span class=\"fs-tag\">' + esc(label) + '</span>';",
+  "new": "var tag = '';",
+  "tests": [
+   "scripts/test_analysis_page_js.py",
+   "-k",
+   "test_fundamentals_forecast_is_labelled"
+  ]
+ },
+ {
+  "id": "F-FS1-33",
+  "desc": "分析頁的財報那一段把不是個股的也列出來",
+  "file": "js/analysis.js",
+  "old": "filter(function (id) { return fs.assets[id] && fs.assets[id].status !== 'notApplicable'; })",
+  "new": "filter(function (id) { return fs.assets[id]; })",
+  "tests": [
+   "scripts/test_analysis_page_js.py",
+   "-k",
+   "test_fundamentals_lists_only_stocks"
+  ]
+ },
+ {
+  "id": "F-FS1-34",
+  "desc": "分析頁把落在區間外的那一筆也寫成區間內",
+  "file": "js/analysis.js",
+  "old": "td(r.inRange ? '實際落在區間內' : '實際落在區間外')",
+  "new": "td('實際落在區間內')",
+  "tests": [
+   "scripts/test_analysis_page_js.py",
+   "-k",
+   "test_fundamentals_log"
+  ]
+ },
+ {
+  "id": "F-FS1-35",
+  "desc": "分析頁這一輪抓不到時寫成資料不足",
+  "file": "js/analysis.js",
+  "old": "h += '<p class=\"warn\">暫時讀不到：' + esc(e.reason || '這一輪沒有抓到財報') + '</p>' + fsLog(e, label) + '</div>';",
+  "new": "h += '<p class=\"muted\">資料不足：' + esc(e.reason || '') + '</p>' + fsLog(e, label) + '</div>';",
+  "tests": [
+   "scripts/test_analysis_page_js.py",
+   "-k",
+   "test_fundamentals_unavailable_is_loud"
+  ]
+ },
+ {
+  "id": "F-FS1-36",
+  "desc": "白話的推算句不寫這是推算",
+  "file": "js/plain.js",
+  "old": "其餘用最近幾個月的平均代入。這是推算，不是公布的數字。';",
+  "new": "其餘用最近幾個月的平均代入。';",
+  "tests": [
+   "scripts/test_plain_js.py"
+  ]
+ },
+ {
+  "id": "F-FS1-37",
+  "desc": "不是 15:30 那一輪也照樣跑分析（輕量更新也重算財報）",
+  "file": "scripts/analyze.py",
+  "old": "if args.slot != \"review\" and not (args.offline or args.dry_run):",
+  "new": "if False:",
+  "tests": [
+   "scripts/test_analyze.py",
+   "-k",
+   "test_only_the_review_slot_ever_runs_it"
+  ]
+ }
+]

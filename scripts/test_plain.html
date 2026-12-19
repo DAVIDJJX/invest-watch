@@ -145,12 +145,33 @@
         trendReturn: [[{ pct: 10, days: 252, from: '2025-11-06' }, '跟 252 個交易日前（2025-11-06）的收盤價比，價格漲了 10.0%；只算價格，不含配息。'],
                       [{ pct: -20, days: 252, from: '2025-11-06' }, '跟 252 個交易日前（2025-11-06）的收盤價比，價格跌了 20.0%；只算價格，不含配息。'],
                       [{ pct: 0, days: 252, from: '2025-11-06' }, '跟 252 個交易日前（2025-11-06）的收盤價比，價格幾乎沒變；只算價格，不含配息。'],
-                      [{ days: 252, from: '2025-11-06' }, NA]]
+                      [{ days: 252, from: '2025-11-06' }, NA]],
+        // FS1：財報的白話（數字一看就是假的）
+        ratio: [[{ kind: 'per', value: 20, pct: 25, years: 10 }, '股價大約是最近四季每股盈餘的 20.0 倍；過去 10 年有 25% 的日子比現在低。'],
+                [{ kind: 'pbr', value: 3, pct: 100, years: 5 }, '股價大約是每股淨值的 3.00 倍；過去 5 年有 100% 的日子比現在低。'],
+                [{ kind: 'yield', value: 2, pct: 0, years: 10 }, '照最近一年配的現金股利，每 100 元的股價一年配 2.00 元；過去 10 年有 0% 的日子比現在低。'],
+                [{ kind: 'per', value: 20 }, '股價大約是最近四季每股盈餘的 20.0 倍；歷史還不夠長，排不出它在自己過去的位置。'],
+                [{ kind: 'per', pct: 25, years: 10 }, NA]],
+        epsTtm: [[{ eps: 8 }, '最近四季合起來，每一股賺 8.00 元。'], [{ eps: -1.5 }, '最近四季合起來，每一股虧 1.50 元。'],
+                 [{ eps: 0 }, '最近四季合起來，每一股賺 0.00 元。'], [{}, NA]],
+        roe: [[{ pct: 20 }, '股東每放 100 元的本，公司最近四季替他賺了 20.0 元。'], [{ pct: -3.25 }, '股東每放 100 元的本，公司最近四季虧掉 3.3 元。'], [{}, NA]],
+        revenueYoy: [[{ pct: 66.67, month: '2026-08' }, '2026-08 的營收比去年同一個月多 66.7%。'], [{ pct: -10, month: '2026-08' }, '2026-08 的營收比去年同一個月少 10.0%。'],
+                     [{ pct: 0.04, month: '2026-08' }, '2026-08 的營收跟去年同一個月幾乎一樣。'], [{ pct: 5 }, NA], [{ month: '2026-08' }, NA]],
+        epsForecast: [[{ low: 1.3, mid: 2.6, high: 3.9, q: '2026Q3', monthsActual: 2 },
+                       '2026Q3 的每股盈餘照規則推算是 1.30～3.90 元（中間 2.60 元）：3 個月裡有 2 個月用已公布的營收，其餘用最近幾個月的平均代入。這是推算，不是公布的數字。'],
+                      [{ low: 7.5, mid: 10, high: 12.5, year: 2026, monthsActual: 8 },
+                       '2026 全年的每股盈餘照規則推算是 7.50～12.50 元（中間 10.00 元）：12 個月裡有 8 個月用已公布的營收，其餘用最近幾個月的平均代入。這是推算，不是公布的數字。'],
+                      [{ low: -1, mid: 0, high: 1, monthsActual: 0 },
+                       '下一季的每股盈餘照規則推算是 -1.00～1.00 元（中間 0.00 元）：3 個月裡有 0 個月用已公布的營收，其餘用最近幾個月的平均代入。這是推算，不是公布的數字。'],
+                      [{ low: 1.3, mid: 2.6, q: '2026Q3', monthsActual: 2 }, NA], [{ low: 1, mid: 2, high: 3 }, NA]]
       };
 
       if (loaded) {
         var P = window.Plain, G = window.Glossary, I = window.Indicators;
         function lamp(pct) { return I.positionSignal({ percentile: pct, days: 252, full: true }); }
+        // FS1：risk.json 的 fundamentals 裡的一筆（analyze.py 判好的三態）與門檻
+        var FS_TH = { window: '10y', windowYears: 10, lowPct: 20, highPct: 80 };
+        function fsEntry(key, pct) { return { status: 'ok', state: { key: key, pct: pct, window: '10y' }, valuation: { per: { value: 20, date: '2026-09-23' } } }; }
 
         check('three_states_follow_the_printed_rules', function (p) {
           same(p, '5 年百分位 39.9', P.fxPositionState(39.9).word, '偏便宜');
@@ -258,7 +279,9 @@
           });
           same(p, '位置三態', words.positionlow + '／' + words.positionmid + '／' + words.positionhigh, '相對低檔區／中性／相對高檔區');
           same(p, '匯率位置三態', words.fxPositionlow + '／' + words.fxPositionmid + '／' + words.fxPositionhigh, '偏便宜／中間／偏貴');
-          same(p, '估值三態', words.valuationlow + '／' + words.valuationmid + '／' + words.valuationhigh, '偏便宜／中間／偏貴');
+          // FS1：估值的狀態詞寫明比的是本益比，不用「便宜／貴」那一組（那一組只留給匯率位置）
+          same(p, '估值三態', words.valuationlow + '／' + words.valuationmid + '／' + words.valuationhigh, '本益比偏低／中間／本益比偏高');
+          same(p, '估值用色點、不用天氣', P.ASPECTS.valuation.icon, 'dot');
           same(p, '成本三態', words.costlow + '／' + words.costmid + '／' + words.costhigh, '便宜／正常／偏貴');
           same(p, '風險三態', words.risklow + '／' + words.riskmid + '／' + words.riskhigh, '平靜／正常／劇烈');
           same(p, '趨勢三態', words.trendhigh + '／' + words.trendmid + '／' + words.trendlow, '向上／持平／向下');
@@ -364,6 +387,8 @@
             all.push(box(P.badge(P.premiumState({ pct: v, p25: 20, p75: 80, n: 30, min: 20, tag: '確定' }), '成本')).textContent);
           });
           all.push(box(P.badge(P.notApplicable('cost', '指數沒有成本可比'), '成本')).textContent, box(P.badge(P.unavailable('risk'), '風險')).textContent);
+          ['low', 'mid', 'high'].forEach(function (k) { all.push(box(P.badge(P.valuationState(fsEntry(k, 50), FS_TH), '估值')).textContent); });
+          all.push(P.valuationRule(), P.valuationRule(FS_TH), P.VALUATION_NOTE);
           Object.keys(CASES).forEach(function (k) { CASES[k].forEach(function (c) { all.push(P.sentence(k, c[0])); }); });
           all.push(P.sentence('backtestStory', { winSharePct: 60, tieSharePct: 0, medianImprovePct: 0.6, thresholds: { winSharePct: 55, medianImprovePct: 0.5 }, spreadPct: 1, method: 'B' }));
           Object.keys(G.TERMS).forEach(function (t) { all.push(t, G.TERMS[t]); });
@@ -382,6 +407,50 @@
           same(p, '-0.04%', P.sentence('trendReturn', { pct: -0.04, days: 252 }), '跟 252 個交易日前的收盤價比，價格幾乎沒變；只算價格，不含配息。');
           same(p, '-0.06% 四捨五入', P.sentence('trendMa', { pct: -0.06, days: 200 }), '現價比最近 200 個交易日的平均收盤價低 0.1%。');
           if (typeof P.TREND_MA_DAYS !== 'undefined' || typeof P.trendNumbers !== 'undefined') p.push('plain.js 不該再有自己的門檻或計算');
+        });
+
+        check('valuation_state_comes_from_the_analysis_file', function (p) {
+          /* FS1。對照組：前端自己拿百分位比門檻（不照 JSON 的 key）、或把「未接來源」「抓不到」「不是個股」混成同一種 → 這一條會紅。 */
+          var low = P.valuationState(fsEntry('low', 12.3), FS_TH), mid = P.valuationState(fsEntry('mid', 50), FS_TH), high = P.valuationState(fsEntry('high', 91), FS_TH);
+          same(p, '三態照 JSON 的 key', low.key + '／' + low.word + '｜' + mid.key + '／' + mid.word + '｜' + high.key + '／' + high.word,
+               'low／本益比偏低｜mid／中間｜high／本益比偏高');
+          same(p, '這次的數字', low.because, '本益比 20.0 倍，近 10 年有 12% 的日子比現在低（資料到 2026-09-23） → 本益比偏低');
+          same(p, '附註寫明跟誰比', low.note + '／' + mid.note + '／' + high.note, '跟自己過去比／跟自己過去比／跟自己過去比');
+          same(p, '規則句（門檻與年數照 JSON）', low.rule, '規則：本益比在自己近 10 年的百分位低於 20%＝本益比偏低、高於 80%＝本益比偏高、其餘＝中間。都是跟它自己的過去比，只描述狀態，不是判斷。');
+          same(p, '門檻換了，規則句跟著換', P.valuationRule({ lowPct: 25, highPct: 75, windowYears: 5 }),
+               '規則：本益比在自己近 5 年的百分位低於 25%＝本益比偏低、高於 75%＝本益比偏高、其餘＝中間。都是跟它自己的過去比，只描述狀態，不是判斷。');
+          same(p, '沒有門檻時不寫數字', P.valuationRule(), '規則：本益比在自己過去的百分位偏低＝本益比偏低、偏高＝本益比偏高、其餘＝中間（門檻寫在分析檔裡）。都是跟它自己的過去比，只描述狀態，不是判斷。');
+          // 前端不自己比：JSON 說 high 就是 high，就算百分位的數字看起來很低
+          same(p, 'key 與百分位對不上時照 key', P.valuationState(fsEntry('high', 5), FS_TH).word, '本益比偏高');
+          [low, mid, high].forEach(function (s) {
+            same(p, s.key + ' 的圖示是色點', s.icon, 'dot');
+            if (/便宜|貴/.test(s.word + s.because + s.rule + s.note)) p.push(s.key + '：估值的字裡不該有「便宜／貴」');
+          });
+          var none = P.valuationState({ status: 'notApplicable', reason: '這一類標的沒有財報（測試）' }, FS_TH);
+          same(p, '不是個股＝不適用', none.key + '／' + none.word + '／' + none.because, 'none／不適用／這一類標的沒有財報（測試）');
+          var nosrc = P.valuationState({ status: 'noSource', reason: '未接來源（這一版只有台股財報）' }, FS_TH);
+          same(p, '未接來源＝資料不足，不是不適用', nosrc.key + '／' + nosrc.word + '／' + nosrc.because, 'na／資料不足／未接來源（這一版只有台股財報）');
+          var gone = P.valuationState({ status: 'unavailable', reason: '這一輪抓不到財報（測試）' }, FS_TH);
+          same(p, '抓不到＝暫時讀不到，不是資料不足', gone.key + '／' + gone.word + '／' + gone.because, 'error／暫時讀不到／分析資料暫時讀不到');
+          var short = P.valuationState({ status: 'ok', state: { key: 'na', reason: '資料不足：近 10 年的視窗裡，資料從 2018-01-01 才開始（不到視窗的 90%）' },
+                                         valuation: { per: { value: 20, date: '2026-09-23' } } }, FS_TH);
+          same(p, '歷史不夠長', short.key + '／' + short.because, 'na／資料不足：近 10 年的視窗裡，資料從 2018-01-01 才開始（不到視窗的 90%）');
+          same(p, '分析檔裡沒有這一筆', P.valuationState(undefined, FS_TH).because, '分析檔裡還沒有這個標的的財報');
+          [none, nosrc, gone, short].forEach(function (s) { if (!s.rule || s.rule.indexOf('規則：') !== 0) p.push(s.key + '：沒有規則句'); });
+          var d = box(P.badge(low, '估值'));
+          same(p, 'badge 的附註', d.querySelector('.glance-note').textContent, '跟自己過去比');
+          if (d.querySelector('.glance-rule').textContent !== low.rule) p.push('badge 沒有印規則');
+        });
+
+        check('fundamentals_terms_are_in_the_glossary', function (p) {
+          /* FS1 規格點名的七個詞。對照組：名詞解釋少一個 → 這一條會紅。 */
+          ['本益比', '股價淨值比', '殖利率', 'EPS', 'ROE', '月營收年增', '推算'].forEach(function (t) {
+            var d = G.define(t);
+            if (!d || d.length < 8) p.push('名詞「' + t + '」沒有解釋');
+            if (G.term(t).indexOf('<button') !== 0) p.push('名詞「' + t + '」沒有變成可以點的按鈕');
+          });
+          if (G.define('推算').indexOf('不是任何來源公布的數字') < 0) p.push('「推算」的解釋要寫明不是公布的數字');
+          if (G.define('本益比').indexOf('跟它自己的過去比') < 0) p.push('「本益比」的解釋要寫明只跟自己的過去比');
         });
 
         check('glossary_has_the_required_terms_and_opens_on_click', function (p) {
