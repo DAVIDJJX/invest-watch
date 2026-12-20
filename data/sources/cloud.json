@@ -1,12 +1,12 @@
 {
  "source": "cloud",
- "runAt": "2026-12-20T16:12:07+08:00",
- "runAtText": "2026-12-20 16:12",
+ "runAt": "2026-12-20T18:10:48+08:00",
+ "runAtText": "2026-12-20 18:10",
  "timezone": "Asia/Taipei (UTC+8)",
  "slot": "light",
  "slotLabel": "盤中更新（只更新現價）",
  "mode": "light",
- "requests": 13,
+ "requests": 8,
  "count": 13,
  "assets": {
   "gold_twd_est": {
@@ -313,12 +313,16 @@
     38267.23,
     38437.38
    ],
-   "fetchedAt": "2026-12-20T16:11:53+08:00",
+   "fetchedAt": "2026-12-20T18:10:40+08:00",
    "error": null,
-   "sourceNote": "證交所即時報價無回應，改用 Yahoo 備援報價",
+   "open": 39030.44,
+   "high": 39409.04,
+   "low": 38131.29,
+   "quoteTime": "13:33:00",
+   "sourceNote": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-20T16:11:53+08:00",
-   "lastSuccessAt": "2026-12-20T16:11:53+08:00"
+   "lastAttemptAt": "2026-12-20T18:10:40+08:00",
+   "lastSuccessAt": "2026-12-20T18:10:40+08:00"
   },
   "tw2330": {
    "id": "tw2330",
@@ -379,12 +383,16 @@
     2090.0,
     2125.0
    ],
-   "fetchedAt": "2026-12-20T16:11:55+08:00",
+   "fetchedAt": "2026-12-20T18:10:40+08:00",
    "error": null,
-   "sourceNote": "證交所即時報價無回應，改用 Yahoo 備援報價",
+   "open": 2155.0,
+   "high": 2165.0,
+   "low": 2105.0,
+   "quoteTime": "13:30:00",
+   "sourceNote": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-20T16:11:55+08:00",
-   "lastSuccessAt": "2026-12-20T16:11:55+08:00"
+   "lastAttemptAt": "2026-12-20T18:10:40+08:00",
+   "lastSuccessAt": "2026-12-20T18:10:40+08:00"
   },
   "tw00646": {
    "id": "tw00646",
@@ -445,12 +453,16 @@
     73.2,
     74.8
    ],
-   "fetchedAt": "2026-12-20T16:11:57+08:00",
+   "fetchedAt": "2026-12-20T18:10:40+08:00",
    "error": null,
-   "sourceNote": "證交所即時報價無回應，改用 Yahoo 備援報價",
+   "open": 74.8,
+   "high": 74.9,
+   "low": 74.5,
+   "quoteTime": "13:30:00",
+   "sourceNote": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-20T16:11:57+08:00",
-   "lastSuccessAt": "2026-12-20T16:11:57+08:00"
+   "lastAttemptAt": "2026-12-20T18:10:40+08:00",
+   "lastSuccessAt": "2026-12-20T18:10:40+08:00"
   },
   "tw00679b": {
    "id": "tw00679b",
@@ -464,8 +476,8 @@
    "priceLabel": "成交價",
    "status": "ok",
    "price": 26.5,
-   "prevClose": 26.559999,
-   "change": -0.059999,
+   "prevClose": 26.56,
+   "change": -0.06,
    "changePct": -0.2259,
    "date": "2026-12-18",
    "points": 322,
@@ -511,12 +523,16 @@
     26.559999,
     26.5
    ],
-   "fetchedAt": "2026-12-20T16:11:59+08:00",
+   "fetchedAt": "2026-12-20T18:10:40+08:00",
    "error": null,
-   "sourceNote": "證交所即時報價無回應，改用 Yahoo 備援報價",
+   "open": 26.44,
+   "high": 26.5,
+   "low": 26.41,
+   "quoteTime": "13:30:00",
+   "sourceNote": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-20T16:11:59+08:00",
-   "lastSuccessAt": "2026-12-20T16:11:59+08:00"
+   "lastAttemptAt": "2026-12-20T18:10:40+08:00",
+   "lastSuccessAt": "2026-12-20T18:10:40+08:00"
   },
   "nvda": {
    "id": "nvda",
@@ -577,11 +593,11 @@
     137.770004,
     141.22
    ],
-   "fetchedAt": "2026-12-20T16:12:01+08:00",
+   "fetchedAt": "2026-12-20T18:10:42+08:00",
    "error": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-20T16:12:01+08:00",
-   "lastSuccessAt": "2026-12-20T16:12:01+08:00"
+   "lastAttemptAt": "2026-12-20T18:10:42+08:00",
+   "lastSuccessAt": "2026-12-20T18:10:42+08:00"
   },
   "gspc": {
    "id": "gspc",
@@ -642,11 +658,11 @@
     7196.600098,
     7301.33
    ],
-   "fetchedAt": "2026-12-20T16:12:03+08:00",
+   "fetchedAt": "2026-12-20T18:10:44+08:00",
    "error": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-20T16:12:03+08:00",
-   "lastSuccessAt": "2026-12-20T16:12:03+08:00"
+   "lastAttemptAt": "2026-12-20T18:10:44+08:00",
+   "lastSuccessAt": "2026-12-20T18:10:44+08:00"
   },
   "btc": {
    "id": "btc",
@@ -659,10 +675,10 @@
    "decimals": 0,
    "priceLabel": "現價",
    "status": "ok",
-   "price": 46571.42,
+   "price": 46383.66,
    "prevClose": 47046.839844,
-   "change": -475.419844,
-   "changePct": -1.0105,
+   "change": -663.179844,
+   "changePct": -1.4096,
    "date": "2026-12-20",
    "points": 400,
    "spark": [
@@ -705,13 +721,13 @@
     44772.535156,
     45702.828125,
     47046.839844,
-    46571.42
+    46383.66
    ],
-   "fetchedAt": "2026-12-20T16:12:05+08:00",
+   "fetchedAt": "2026-12-20T18:10:46+08:00",
    "error": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-20T16:12:05+08:00",
-   "lastSuccessAt": "2026-12-20T16:12:05+08:00"
+   "lastAttemptAt": "2026-12-20T18:10:46+08:00",
+   "lastSuccessAt": "2026-12-20T18:10:46+08:00"
   },
   "wti": {
    "id": "wti",
@@ -772,11 +788,11 @@
     81.510002,
     80.69
    ],
-   "fetchedAt": "2026-12-20T16:12:07+08:00",
+   "fetchedAt": "2026-12-20T18:10:48+08:00",
    "error": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-20T16:12:07+08:00",
-   "lastSuccessAt": "2026-12-20T16:12:07+08:00"
+   "lastAttemptAt": "2026-12-20T18:10:48+08:00",
+   "lastSuccessAt": "2026-12-20T18:10:48+08:00"
   },
   "fx_usd": {
    "id": "fx_usd",
