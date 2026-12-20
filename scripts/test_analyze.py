@@ -1839,15 +1839,25 @@ def fs_body(rows):
     return {"msg": "success", "status": 200, "data": rows}
 
 
-def fs_long(day, typ, value, code=FS_CODE):
-    return {"date": day, "stock_id": code, "type": typ, "value": value, "origin_name": "假的"}
+def fs_long(day, typ, value, code=FS_CODE, name="假的"):
+    return {"date": day, "stock_id": code, "type": typ, "value": value, "origin_name": name}
 
 
-def fs_statement_rows(quarters=None):
+FS_NAME_PARENT_NET = "淨利（淨損）歸屬於母公司業主"
+FS_NAME_COMPREHENSIVE = "綜合損益總額歸屬於母公司業主"
+FS_OCI = 50                                   # 假的其他綜合損益：綜合損益總額一律比淨利多 50，誰拿它當淨利，數字就會差一截
+
+
+def fs_statement_rows(quarters=None, minority=0, direct=None):
+    """照來源實際的樣子（Codex 第 1 輪 4992091947）：type 叫 EquityAttributableToOwnersOfParent 的那一列是「綜合損益總額歸屬於母公司業主」，
+    不是淨利；「本期淨利（淨損）」含非控制權益（minority）。direct 給一個 type 名稱時，多一列來源直接給的「淨利（淨損）歸屬於母公司業主」。"""
     out = []
     for day, ni in (quarters or FS_QUARTERS):
-        out += [fs_long(day, "EPS", ni / 100.0), fs_long(day, "Revenue", 1000), fs_long(day, "IncomeAfterTaxes", ni + 5),
-                fs_long(day, A.FS_NET_PARENT, ni)]
+        out += [fs_long(day, "EPS", ni / 100.0, name="基本每股盈餘（元）"), fs_long(day, "Revenue", 1000, name="營業收入"),
+                fs_long(day, "IncomeAfterTaxes", ni + minority, name="本期淨利（淨損）"),
+                fs_long(day, "EquityAttributableToOwnersOfParent", ni + FS_OCI, name=FS_NAME_COMPREHENSIVE)]
+        if direct:
+            out.append(fs_long(day, direct, ni, name=FS_NAME_PARENT_NET))
     return out
 
 
@@ -1855,7 +1865,8 @@ def fs_balance_rows(quarters=None, capital=1000, equity=None):
     eq = FS_EQUITY if equity is None else equity
     out = []
     for day, _ni in (quarters or FS_QUARTERS):
-        out += [fs_long(day, "OrdinaryShare", capital), fs_long(day, A.FS_NET_PARENT, eq.get(day, 4000))]
+        out += [fs_long(day, "OrdinaryShare", capital, name="普通股股本"),
+                fs_long(day, A.FS_EQUITY_PARENT, eq.get(day, 4000), name="歸屬於母公司業主之權益合計")]
     return out
 
 
@@ -1920,12 +1931,13 @@ def fs_entry(now=NOW, bodies=None, prev=None):
     return A.fs_asset(FS_CODE, FsFetcher(bodies), now, prev)
 
 
-def fs_parsed(now=NOW, revenue=None, quarters=None, capital=1000):
+def fs_parsed(now=NOW, revenue=None, quarters=None, capital=1000, minority=0, direct=None):
     """→ (季, 月營收, 資產負債表)：給 fs_forecast 直接吃。"""
     today = now.date()
-    q = A.fs_quarters(fs_statement_rows(quarters), today)
+    bal = A.fs_pivot(fs_balance_rows(quarters, capital=capital))
+    q = A.fs_quarters(fs_statement_rows(quarters, minority=minority, direct=direct), today, bal)
     rev, _dropped = A.fs_monthly_revenue(fs_revenue_rows() if revenue is None else revenue, today)
-    return q, rev, A.fs_pivot(fs_balance_rows(quarters, capital=capital))
+    return q, rev, bal
 
 
 class TestFundamentalsValuation(unittest.TestCase):
@@ -1996,10 +2008,11 @@ class TestFundamentalsStatements(unittest.TestCase):
         """對照組：不是季末日的列也收、或還沒結束的季也收 → 這一條會紅。"""
         rows = fs_statement_rows() + [fs_long("2026-07-15", "EPS", 9.0), fs_long("2026-09-30", "EPS", 9.0),
                                       fs_long("2024-06-30", "Revenue", 1000)]                    # 期中的日期／還沒結束的季／沒有 EPS 的季
-        q = A.fs_quarters(rows, NOW.date())
+        q = A.fs_quarters(rows, NOW.date(), A.fs_pivot(fs_balance_rows()))
         self.assertEqual([q[i]["q"] for i in sorted(q)], ["2024Q3", "2024Q4", "2025Q1", "2025Q2", "2025Q3", "2025Q4", "2026Q1", "2026Q2"])
         last = q[max(q)]
-        self.assertEqual((last["date"], last["eps"], last["revenue"], last["netIncomeParent"], last["netIncome"]), ("2026-06-30", 2.0, 1000, 200, 205))
+        self.assertEqual((last["date"], last["eps"], last["revenue"], last["netIncomeParent"], last["netIncome"], last["netIncomeSource"]),
+                         ("2026-06-30", 2.0, 1000, 200, 200, A.FS_NET_CHECKED))
         self.assertEqual(A.fs_quarter_of("2026-06-30"), (2026, 2))
         self.assertIsNone(A.fs_quarter_of("2026-06-29"))
         self.assertEqual((A.fs_quarter_end((2025, 4)), A.fs_quarter_months((2026, 3)), A.fs_qname(A.fs_qof(A.fs_qindex((2026, 4)) + 1))),
@@ -2009,7 +2022,8 @@ class TestFundamentalsStatements(unittest.TestCase):
         e = fs_entry()
         self.assertEqual(len(e["quarters"]), A.FS_QUARTERS)
         self.assertEqual([r["eps"] for r in e["quarters"]], [1.0, 2.0, 3.0, 2.0, 1.0, 2.0, 3.0, 2.0])
-        self.assertEqual(e["quarters"][-1], {"q": "2026Q2", "date": "2026-06-30", "eps": 2.0, "revenue": 1000, "netIncomeParent": 200, "marginPct": 20.0})
+        self.assertEqual(e["quarters"][-1], {"q": "2026Q2", "date": "2026-06-30", "eps": 2.0, "revenue": 1000, "netIncomeParent": 200, "marginPct": 20.0,
+                                             "netIncomeSource": A.FS_NET_CHECKED})
         t = e["ttm"]
         self.assertEqual((t["eps"], t["quarters"], t["through"]), (8.0, ["2025Q3", "2025Q4", "2026Q1", "2026Q2"], "2026-06-30"))
 
@@ -2032,6 +2046,98 @@ class TestFundamentalsStatements(unittest.TestCase):
         self.assertIsNone(t["roePct"])
         self.assertEqual(t["reason"], "資料不足：近 4 季缺 2025Q4")
         self.assertEqual(A.fs_ttm({}, {})["reason"], "資料不足：來源沒有季報")
+
+
+class TestFundamentalsNetIncome(unittest.TestCase):
+    """Codex 第 1 輪 4992091947：綜合損益表裡 type 叫 EquityAttributableToOwnersOfParent 的那一項是「綜合損益總額歸屬於母公司業主」，不是淨利。
+    假資料裡它一律比淨利多 FS_OCI（50）；誰拿它算，淨利率、ROE、推算都會差一截。"""
+
+    def without(self, typ):
+        return [r for r in fs_statement_rows() if r["type"] != typ]
+
+    def test_comprehensive_income_is_never_used_as_profit(self):
+        """對照組：拿綜合損益總額當淨利（淨利率 25%、ROE 25%）→ 這一條會紅。"""
+        e = fs_entry()
+        last = e["quarters"][-1]
+        self.assertEqual((last["netIncomeParent"], last["marginPct"], last["netIncomeSource"]), (200, 20.0, A.FS_NET_CHECKED))     # 不是 250、25%
+        self.assertEqual([r["marginPct"] for r in e["quarters"]], [10.0, 20.0, 30.0, 20.0, 10.0, 20.0, 30.0, 20.0])
+        self.assertEqual(e["ttm"]["roePct"], 20.0)                                                                                # 不是 (800＋200) ÷ 4000＝25%
+        b = e["forecast"]["basis"]
+        self.assertEqual((b["marginLowPct"], b["marginMidPct"], b["marginHighPct"], b["impliedEps"], b["reportedEps"]), (10.0, 20.0, 30.0, 2.0, 2.0))
+        self.assertEqual((e["forecast"]["nextQuarter"]["epsLow"], e["forecast"]["nextQuarter"]["epsHigh"]), (1.3, 3.9))
+
+    def test_without_net_income_the_numbers_are_insufficient_not_borrowed(self):
+        """來源沒有本期淨利、也沒有直接給的那一列：就算綜合損益總額在，也寫資料不足。對照組：拿綜合損益總額頂替 → 這一條會紅。"""
+        e = fs_entry(bodies=fs_bodies(TaiwanStockFinancialStatements=fs_body(self.without("IncomeAfterTaxes"))))
+        why = "來源沒有歸屬母公司淨利，也沒有本期淨利"
+        last = e["quarters"][-1]
+        self.assertEqual((last["netIncomeParent"], last["marginPct"], last["netIncomeReason"]), (None, None, why))
+        self.assertNotIn("netIncomeSource", last)
+        self.assertEqual((e["ttm"]["eps"], e["ttm"]["roePct"]), (8.0, None))                                                      # EPS 是來源公布的，不受影響
+        self.assertEqual(e["ttm"]["roeReason"], "資料不足：近 4 季裡有一季沒有歸屬母公司淨利（2025Q3：%s）" % why)
+        self.assertEqual(e["forecast"], {"reason": "資料不足：近 4 季的營收或歸屬母公司淨利不齊，算不出淨利率（2025Q3：%s）" % why})
+        self.assertEqual(e["state"]["key"], "mid")                                                                                # 估值的三態只看本益比，不受影響
+        self.assertEqual(e["pendingForecasts"], {})                                                                               # 沒有推算，就沒有等公布的那一筆
+
+    def test_direct_parent_row_is_found_by_its_name_not_its_type(self):
+        """來源直接給「淨利（淨損）歸屬於母公司業主」時用它（非控制權益 30：本期淨利對不上 EPS）。type 跟綜合損益那一列同名也分得出來。
+        對照組：不看直接給的那一列、或把綜合損益那一列也當成它 → 這一條會紅。"""
+        for typ in ("EquityAttributableToOwnersOfParent", "NetIncomeParent"):
+            rows = fs_statement_rows(minority=30, direct=typ)
+            for order in (rows, list(reversed(rows))):
+                e = fs_entry(bodies=fs_bodies(TaiwanStockFinancialStatements=fs_body(order)))
+                last = e["quarters"][-1]
+                self.assertEqual((last["netIncomeParent"], last["marginPct"], last["netIncomeSource"]), (200, 20.0, A.FS_NET_DIRECT), typ)
+                self.assertEqual((e["ttm"]["roePct"], e["forecast"]["nextQuarter"]["epsMid"]), (20.0, 2.6), typ)
+        d = A.fs_direct_parent_net
+        self.assertEqual(d([fs_long("2026-06-30", "X", 200, name=FS_NAME_PARENT_NET), fs_long("2026-06-30", "X", 250, name=FS_NAME_COMPREHENSIVE)]), {"2026-06-30": 200})
+        self.assertEqual(d([fs_long("2026-06-30", "X", 200, name="淨利（損）歸屬於母公司業主")]), {"2026-06-30": 200})
+        self.assertEqual(d([fs_long("2026-06-30", "EquityAttributableToOwnersOfParent", 250, name=FS_NAME_COMPREHENSIVE)]), {})
+        self.assertEqual(d([fs_long("2026-06-30", "IncomeAfterTaxes", 230, name="本期淨利（淨損）"), fs_long("2026-06-30", "X", 5, name="淨利（淨損）歸屬於非控制權益")]), {})
+        self.assertEqual(d([fs_long("2026-06-30", "X", 200, name="假的")]), {})
+        self.assertEqual(d([fs_long("2026-06-30", "X", 250, name="本期淨利及其他綜合損益歸屬於母公司業主")]), {})        # 名稱裡有「綜合損益」就不是淨利
+
+    def test_two_different_direct_rows_on_one_day_are_not_trusted(self):
+        d = A.fs_direct_parent_net
+        two = [fs_long("2026-06-30", "A", 200, name=FS_NAME_PARENT_NET), fs_long("2026-06-30", "B", 190, name=FS_NAME_PARENT_NET),
+               fs_long("2026-03-31", "A", 300, name=FS_NAME_PARENT_NET), fs_long("2026-03-31", "B", 300, name=FS_NAME_PARENT_NET)]
+        self.assertEqual(d(two), {"2026-03-31": 300})
+
+    def test_consolidated_income_is_used_only_when_it_reproduces_the_reported_eps(self):
+        """來源只有本期淨利（含非控制權益）時：除以那一季的股數，跟公布的 EPS 差不超過 5% 才當歸屬母公司淨利。對照組：不核對就用 → 這一條會紅。"""
+        f = A.fs_parent_net
+        self.assertEqual(f({"IncomeAfterTaxes": 208}, None, 2.0, 1000), (208, A.FS_NET_CHECKED, None))                            # 差 4%
+        v, src, why = f({"IncomeAfterTaxes": 212}, None, 2.0, 1000)                                                               # 差 6%
+        self.assertEqual((v, src), (None, None))
+        self.assertEqual(why, "來源沒有歸屬母公司淨利；本期淨利（含非控制權益）÷ 股數是 2.12，跟公布的 EPS 2.00 差超過 5%，不拿它當歸屬母公司淨利")
+        self.assertEqual(f({"IncomeAfterTaxes": 212}, 200, 2.0, 1000), (200, A.FS_NET_DIRECT, None))                              # 有直接給的就用它、不必核對
+        self.assertEqual(f({"IncomeAfterTaxes": 200}, None, 2.0, None)[2], "來源沒有歸屬母公司淨利；那一季的資產負債表沒有股本，沒辦法用公布的 EPS 核對本期淨利")
+        self.assertIsNone(f({"IncomeAfterTaxes": 200}, None, 0, 1000)[0])                                                         # EPS 是 0：沒得核對
+        self.assertEqual(f({"IncomeAfterTaxes": -200}, None, -2.0, 1000), (-200, A.FS_NET_CHECKED, None))                         # 虧損的季一樣核對
+        self.assertEqual(f({"EquityAttributableToOwnersOfParent": 250}, None, 2.0, 1000)[2], "來源沒有歸屬母公司淨利，也沒有本期淨利")
+        e = fs_entry(bodies=fs_bodies(TaiwanStockFinancialStatements=fs_body(fs_statement_rows(minority=30))))                    # 非控制權益 30：每一季都對不上
+        last = e["quarters"][-1]
+        self.assertEqual((last["netIncomeParent"], last["marginPct"]), (None, None))
+        self.assertEqual(last["netIncomeReason"], "來源沒有歸屬母公司淨利；本期淨利（含非控制權益）÷ 股數是 2.30，跟公布的 EPS 2.00 差超過 5%，不拿它當歸屬母公司淨利")
+        self.assertIsNone(e["ttm"]["roePct"])
+        self.assertNotIn("nextQuarter", e["forecast"])
+        self.assertIn("2025Q3：來源沒有歸屬母公司淨利；本期淨利（含非控制權益）÷ 股數是 1.30，跟公布的 EPS 1.00 差超過 5%", e["forecast"]["reason"])
+
+    def test_equity_comes_from_the_balance_sheet_only(self):
+        """權益只從資產負債表拿；綜合損益表裡同名的那一列（綜合損益總額）不會被當成權益。"""
+        q, _rev, bal = fs_parsed()
+        self.assertEqual((bal["2026-06-30"][A.FS_EQUITY_PARENT], bal["2025-06-30"][A.FS_EQUITY_PARENT]), (5000, 3000))
+        t = fs_entry()["ttm"]                                                                       # 綜合損益表那一列是 250、350…，拿它當權益 ROE 會是好幾百 %
+        self.assertEqual((t["roePct"], t["equityFrom"], t["equityThrough"]), (20.0, "2025-06-30", "2026-06-30"))
+        self.assertEqual(A.fs_ttm(q, {})["roeReason"], "資料不足：缺 2025-06-30 或 2026-06-30 的權益（期初、期末）")
+
+    def test_block_says_where_the_profit_number_comes_from(self):
+        blk = A.build_fundamentals(FS_ASSETS, FsFetcher(), False, None, [], NOW)
+        self.assertEqual(blk["notes"][-1], A.FS_NET_NOTE)
+        for piece in ("淨利（淨損）歸屬於母公司業主", "本期淨利（淨損）", "差不超過 5% 時才用", "綜合損益總額歸屬於母公司業主", "不拿來算任何獲利數字"):
+            self.assertIn(piece, A.FS_NET_NOTE)
+        self.assertIn("資產負債表的歸屬於母公司業主之權益", blk["method"]["ttm"])
+        self.assertEqual((A.FS_NET_INCOME, A.FS_EQUITY_PARENT), ("IncomeAfterTaxes", "EquityAttributableToOwnersOfParent"))
 
 
 class TestFundamentalsRevenue(unittest.TestCase):
@@ -2142,10 +2248,15 @@ class TestFundamentalsForecast(unittest.TestCase):
         self.assertEqual(f["reason"], "資料不足：近 4 季的營收或歸屬母公司淨利不齊，算不出淨利率")
 
     def test_share_count_that_does_not_reproduce_the_reported_eps_stops_the_forecast(self):
-        """股本 2000（股數 200）回算最新一季 EPS＝1.00，公布的是 2.00 → 不推算。對照組：拿掉這個檢查 → 這一條會紅。"""
-        q, rev, bal = fs_parsed(capital=2000)
+        """股本 2000（股數 200）回算最新一季 EPS＝1.00，公布的是 2.00 → 不推算。對照組：拿掉這個檢查 → 這一條會紅。
+        （來源直接給歸屬母公司淨利的情況才走得到這一關；來源只有本期淨利時，同樣的不合在更前面就被擋下，見 TestFundamentalsNetIncome。）"""
+        q, rev, bal = fs_parsed(capital=2000, direct="NetIncomeParent")
         f = A.fs_forecast(q, rev, bal, "2026-09-24")
         self.assertEqual(f, {"reason": "資料不足：股本 ÷ 10 算出的股數對不上公布的 EPS（2026Q2 回算 1.00、公布 2.00，差超過 5%），不推算"})
+        q0, rev0, bal0 = fs_parsed(capital=2000)                                                    # 來源只有本期淨利：每一季都對不上公布的 EPS
+        self.assertEqual(A.fs_forecast(q0, rev0, bal0, "2026-09-24"), {"reason": (
+            "資料不足：近 4 季的營收或歸屬母公司淨利不齊，算不出淨利率（2025Q3：來源沒有歸屬母公司淨利；"
+            "本期淨利（含非控制權益）÷ 股數是 0.50，跟公布的 EPS 1.00 差超過 5%，不拿它當歸屬母公司淨利）")})
         ok, rev2, bal2 = fs_parsed(capital=1040)                                                    # 差 3.8%：在 5% 以內，照算
         self.assertIn("nextQuarter", A.fs_forecast(ok, rev2, bal2, "2026-09-24"))
         q3, rev3, bal3 = fs_parsed()
@@ -2455,6 +2566,14 @@ class TestFundamentalsDocsMatchConstants(unittest.TestCase):
             self.assertIn("`%s`" % dataset, sec)
         self.assertIn("一律標「%s」" % A.LABEL_FORECAST, sec)
         self.assertIn(A.FS_NO_SOURCE, sec)
+
+    def test_net_income_rule(self):
+        """Codex 第 1 輪 4992091947：文件寫的欄位與核對的門檻，跟程式一樣。"""
+        sec = self.section()
+        self.assertIn("沒有的話用 `%s`（本期淨利，含非控制權益）" % A.FS_NET_INCOME, sec)
+        self.assertIn("跟公布的 EPS 差不超過 %g%% 時才用" % A.FS_SHARE_CHECK_PCT, sec)
+        self.assertIn("綜合損益表裡 type 叫 `%s` 的那一項是「綜合損益總額歸屬於母公司業主」" % A.FS_EQUITY_PARENT, sec)
+        self.assertIn("權益只從資產負債表拿", sec)
 
     def test_card_and_page_wording_use_the_same_numbers(self):
         """卡片細節那一行與分析頁標題裡寫死的「8 季」「13 個月」，跟常數相等。"""

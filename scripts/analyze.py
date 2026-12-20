@@ -2117,7 +2117,15 @@ FS_PAR_VALUE = 10.0                      # 股數＝股本 ÷ 面額（元）
 FS_SHARE_CHECK_PCT = 5.0                 # 用這個股數回算最新一季 EPS，跟公布的差超過幾 % 就不推算（面額可能不是 10 元）
 LABEL_FORECAST = "推算"                  # 推算的數字一律帶這兩個字
 FS_KIND_ACTUAL, FS_KIND_FILL = "已公布", "代入"
-FS_NET_PARENT = "EquityAttributableToOwnersOfParent"       # 綜合損益表裡這一項是「歸屬母公司淨利」；資產負債表裡同名的那一項是權益
+FS_EQUITY_PARENT = "EquityAttributableToOwnersOfParent"    # 只在資產負債表用：歸屬於母公司業主之權益
+# ★ 綜合損益表裡也有一個同名的 type，但那一項是「綜合損益總額歸屬於母公司業主」（淨利再加其他綜合損益），不是淨利：
+#   淨利率、ROE、EPS 推算都不拿它算（Codex 第 1 輪 4992091947；FinMind 的官方欄位範例寫的就是綜合損益總額）。
+FS_NET_INCOME = "IncomeAfterTaxes"                         # 綜合損益表：本期淨利（淨損），含非控制權益
+FS_NET_DIRECT, FS_NET_CHECKED = "direct", "checked"        # 歸屬母公司淨利哪來的：來源直接給的那一列／本期淨利（用公布的 EPS 核對過才用）
+FS_NET_NOTE = ("歸屬母公司淨利：來源的綜合損益表直接有「淨利（淨損）歸屬於母公司業主」那一列就用它；沒有的話用「本期淨利（淨損）」（含非控制權益），"
+               "而且只在它除以那一季的股數之後，跟公布的 EPS 差不超過 %g%% 時才用，對不上就寫資料不足。"
+               "綜合損益表裡 type 叫 EquityAttributableToOwnersOfParent 的那一項是「綜合損益總額歸屬於母公司業主」（含其他綜合損益），不拿來算任何獲利數字。"
+               % FS_SHARE_CHECK_PCT)
 FS_SOURCE_NOTE = "FinMind（TaiwanStockPER、TaiwanStockFinancialStatements、TaiwanStockMonthRevenue、TaiwanStockBalanceSheet）"
 FS_NOT_APPLICABLE = "這一類標的沒有財報（本益比、EPS 這些數字只有個股才有）"
 FS_NO_SOURCE = "未接來源（這一版只有台股財報）"
@@ -2282,17 +2290,63 @@ def fs_pivot(rows):
     return out
 
 
-def fs_quarters(rows, today):
-    """綜合損益表 → {季的序號: {q, date, eps, revenue, netIncome, netIncomeParent}}。
-    只收日期是季末日、那一季已經結束、而且有 EPS 的；來源的數字是單季（不是累計）。"""
-    out = {}
+def fs_direct_parent_net(rows):
+    """來源直接給的「淨利（淨損）歸屬於母公司業主」→ {日期: 值}。只看 origin_name（來源附的中文科目名）：要同時有「淨利」與「歸屬於母公司」、
+    而且沒有「綜合損益」；type 叫什麼不管（type 叫 EquityAttributableToOwnersOfParent 的那一列是綜合損益總額，名稱對不上就不會被收）。
+    同一天有兩列都對得上、數字又不一樣＝分不出來，那一天不用。"""
+    out, unclear = {}, set()
+    for r in rows:
+        day, name, val = str(r.get("date") or ""), str(r.get("origin_name") or ""), fd.to_float(r.get("value"))
+        if not _FS_DAY.match(day) or val is None:
+            continue
+        if "淨利" in name and "歸屬於母公司" in name and "綜合損益" not in name:
+            if day in out and out[day] != val:
+                unclear.add(day)
+            out[day] = val
+    return dict((d, v) for d, v in out.items() if d not in unclear)
+
+
+def fs_parent_net(vals, direct, eps, capital):
+    """一季的歸屬母公司淨利 → (值, 哪來的, 沒有值的原因)。
+      1. 來源直接給的那一列（direct）有就用；
+      2. 沒有：用本期淨利（含非控制權益），但要先除以那一季的股數（股本 ÷ FS_PAR_VALUE），跟公布的 EPS 差不超過 FS_SHARE_CHECK_PCT% 才用——
+         差得多代表非控制權益不小（或面額不是 10 元），這時候它不是歸屬母公司淨利，寫資料不足、不硬用；
+      3. 綜合損益總額（type 叫 FS_EQUITY_PARENT 的那一列）從頭到尾不看。"""
+    if fs_num(direct):
+        return direct, FS_NET_DIRECT, None
+    total = vals.get(FS_NET_INCOME)
+    if not fs_num(total):
+        return None, None, "來源沒有歸屬母公司淨利，也沒有本期淨利"
+    if not fs_num(capital) or capital <= 0:
+        return None, None, "來源沒有歸屬母公司淨利；那一季的資產負債表沒有股本，沒辦法用公布的 EPS 核對本期淨利"
+    implied = total / (capital / FS_PAR_VALUE)
+    if not eps or abs(implied / eps - 1.0) * 100.0 > FS_SHARE_CHECK_PCT:
+        return None, None, ("來源沒有歸屬母公司淨利；本期淨利（含非控制權益）÷ 股數是 %.2f，跟公布的 EPS %.2f 差超過 %g%%，不拿它當歸屬母公司淨利"
+                            % (implied, eps, FS_SHARE_CHECK_PCT))
+    return total, FS_NET_CHECKED, None
+
+
+def fs_quarters(rows, today, balance=None):
+    """綜合損益表 → {季的序號: {q, date, eps, revenue, netIncome, netIncomeParent, netIncomeSource, netIncomeReason}}。
+    只收日期是季末日、那一季已經結束、而且有 EPS 的；來源的數字是單季（不是累計）。
+    netIncome＝本期淨利（含非控制權益）；netIncomeParent＝歸屬母公司淨利（怎麼來的見 fs_parent_net；balance 是資產負債表，核對用）。"""
+    out, direct = {}, fs_direct_parent_net(rows)
     for day, vals in fs_pivot(rows).items():
         yq = fs_quarter_of(day)
         if yq is None or parse_day(day) >= today or not fs_num(vals.get("EPS")):
             continue
+        net, source, why = fs_parent_net(vals, direct.get(day), vals["EPS"], ((balance or {}).get(day) or {}).get("OrdinaryShare"))
         out[fs_qindex(yq)] = {"q": fs_qname(yq), "date": day, "eps": round(vals["EPS"], 2), "revenue": vals.get("Revenue"),
-                              "netIncome": vals.get("IncomeAfterTaxes"), "netIncomeParent": vals.get(FS_NET_PARENT)}
+                              "netIncome": vals.get(FS_NET_INCOME), "netIncomeParent": net, "netIncomeSource": source, "netIncomeReason": why}
     return out
+
+
+def fs_net_gap(qs):
+    """這幾季裡第一個沒有歸屬母公司淨利的：「（季：原因）」；都有就是空字串。"""
+    for q in qs:
+        if q is not None and not fs_num(q.get("netIncomeParent")) and q.get("netIncomeReason"):
+            return "（%s：%s）" % (q["q"], q["netIncomeReason"])
+    return ""
 
 
 def fs_quarter_table(quarters):
@@ -2305,6 +2359,10 @@ def fs_quarter_table(quarters):
                "netIncomeParent": int(round(q["netIncomeParent"])) if fs_num(q.get("netIncomeParent")) else None, "marginPct": None}
         if row["revenue"] and row["netIncomeParent"] is not None and row["revenue"] > 0:
             row["marginPct"] = round(q["netIncomeParent"] / q["revenue"] * 100.0, 2)
+        if q.get("netIncomeSource"):
+            row["netIncomeSource"] = q["netIncomeSource"]
+        elif q.get("netIncomeReason"):
+            row["netIncomeReason"] = q["netIncomeReason"]
         out.append(row)
     return out
 
@@ -2324,9 +2382,9 @@ def fs_ttm(quarters, balance):
     qs = [quarters[i] for i in need]
     out.update({"eps": round(sum(q["eps"] for q in qs), 2), "quarters": [q["q"] for q in qs], "through": qs[-1]["date"]})
     begin_day, end_day = fs_quarter_end(fs_qof(li - FS_TTM_QUARTERS)), qs[-1]["date"]
-    begin, end = (balance.get(begin_day) or {}).get(FS_NET_PARENT), (balance.get(end_day) or {}).get(FS_NET_PARENT)
+    begin, end = (balance.get(begin_day) or {}).get(FS_EQUITY_PARENT), (balance.get(end_day) or {}).get(FS_EQUITY_PARENT)
     if not all(fs_num(q.get("netIncomeParent")) for q in qs):
-        out["roeReason"] = "資料不足：近 %d 季裡有一季沒有歸屬母公司淨利" % FS_TTM_QUARTERS
+        out["roeReason"] = "資料不足：近 %d 季裡有一季沒有歸屬母公司淨利%s" % (FS_TTM_QUARTERS, fs_net_gap(qs))
     elif not fs_num(begin) or not fs_num(end) or begin + end <= 0:
         out["roeReason"] = "資料不足：缺 %s 或 %s 的權益（期初、期末）" % (begin_day, end_day)
     else:
@@ -2399,7 +2457,7 @@ def fs_forecast(quarters, rev, balance, made_on):
     last = quarters[li]
     qs = [quarters.get(i) for i in sorted(li - k for k in range(FS_MARGIN_QUARTERS))]
     if any(q is None or not fs_num(q.get("revenue")) or q["revenue"] <= 0 or not fs_num(q.get("netIncomeParent")) for q in qs):
-        return {"reason": "資料不足：近 %d 季的營收或歸屬母公司淨利不齊，算不出淨利率" % FS_MARGIN_QUARTERS}
+        return {"reason": "資料不足：近 %d 季的營收或歸屬母公司淨利不齊，算不出淨利率%s" % (FS_MARGIN_QUARTERS, fs_net_gap(qs))}
     raw = [q["netIncomeParent"] / q["revenue"] for q in qs]
     rates = (min(raw), mean(raw), max(raw))
     capital = (balance.get(last["date"]) or {}).get("OrdinaryShare")
@@ -2492,8 +2550,8 @@ def fs_asset(code, f, now, prev_entry):
     raw = {}
     for key, dataset in FS_DATASETS:
         raw[key] = fs_fetch(f, dataset, code, (today - timedelta(days=FS_FETCH_DAYS[key])).isoformat())
-    quarters = fs_quarters(raw["statements"], today)
     balance = fs_pivot(raw["balance"])
+    quarters = fs_quarters(raw["statements"], today, balance)
     rev, dropped = fs_monthly_revenue(raw["revenue"], today)
     forecast = fs_forecast(quarters, rev, balance, today.isoformat())
     pending, log = fs_update_log(prev_entry, quarters, forecast, today.isoformat())
@@ -2535,7 +2593,7 @@ def build_fundamentals(assets, f, offline, paths, problems, now):
            "method": {
                "percentile": "百分位＝視窗（近 5 年／近 10 年，到最新一筆為止）裡比現在低的日子佔幾 %；跟現在一樣的不算；來源寫 0 或空白的日子不算",
                "state": "估值的狀態只看本益比的 10 年百分位：低於 %g%%＝本益比偏低、高於 %g%%＝本益比偏高、其餘＝中間；都是跟它自己的過去比" % (FS_PER_LOW_PCT, FS_PER_HIGH_PCT),
-               "ttm": "近四季 EPS＝最近 %d 季單季 EPS 相加；ROE＝近四季歸屬母公司淨利 ÷ 期初與期末權益的平均" % FS_TTM_QUARTERS,
+               "ttm": "近四季 EPS＝最近 %d 季單季 EPS 相加；ROE＝近四季歸屬母公司淨利 ÷ 期初與期末權益（資產負債表的歸屬於母公司業主之權益）的平均" % FS_TTM_QUARTERS,
                "revenue": "月營收的月份照來源的 revenue_year／revenue_month（來源的 date 欄是次月 1 日，不是所屬月份）；年增率＝跟去年同月比",
                "forecast": "下一季營收＝已公布月份的實際值＋還沒公布的月份用已公布的最近 %d 個月平均代入；淨利率取最近 %d 季的最低／平均／最高；"
                            "EPS＝營收 × 淨利率 ÷ 股數（股本 ÷ %g）；全年＝已公布各季的 EPS＋還沒公布各季的推算"
@@ -2544,7 +2602,7 @@ def build_fundamentals(assets, f, offline, paths, problems, now):
            },
            "notes": ["本益比、股價淨值比、殖利率是來源每天算好的值；經 FinMind 取得，15:30 那一輪拿到的通常是前一個交易日的，資料日期照來源寫。",
                      "標「%s」的數字是照上面的規則算出來的，不是任何來源給的；區間只反映過去 %d 季淨利率的高低，不代表實際結果會落在裡面。" % (LABEL_FORECAST, FS_MARGIN_QUARTERS),
-                     "這裡只有事實與標明的推算，沒有任何判斷。"],
+                     "這裡只有事實與標明的推算，沒有任何判斷。", FS_NET_NOTE],
            "assets": {}}
     if prev_err:
         problems.append("財報：上一輪的 risk.json %s，推算對帳的舊紀錄接不上，這一輪從空的記起" % prev_err)

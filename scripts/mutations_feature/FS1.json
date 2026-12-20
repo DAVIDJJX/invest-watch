@@ -444,5 +444,65 @@
    "-k",
    "test_only_the_review_slot_ever_runs_it"
   ]
+ },
+ {
+  "id": "F-FS1-38",
+  "desc": "拿綜合損益總額歸屬於母公司業主當淨利（含其他綜合損益）",
+  "file": "scripts/analyze.py",
+  "old": "total = vals.get(FS_NET_INCOME)",
+  "new": "total = vals.get(FS_EQUITY_PARENT)",
+  "tests": [
+   "scripts/test_analyze.py",
+   "-k",
+   "test_comprehensive_income_is_never_used_as_profit"
+  ]
+ },
+ {
+  "id": "F-FS1-39",
+  "desc": "本期淨利不拿公布的 EPS 核對就當成歸屬母公司淨利",
+  "file": "scripts/analyze.py",
+  "old": "if not eps or abs(implied / eps - 1.0) * 100.0 > FS_SHARE_CHECK_PCT:",
+  "new": "if False:",
+  "tests": [
+   "scripts/test_analyze.py",
+   "-k",
+   "test_consolidated_income_is_used_only_when_it_reproduces_the_reported_eps"
+  ]
+ },
+ {
+  "id": "F-FS1-40",
+  "desc": "名稱裡有「綜合損益」的那一列也當成來源直接給的歸屬母公司淨利",
+  "file": "scripts/analyze.py",
+  "old": "and \"歸屬於母公司\" in name and \"綜合損益\" not in name:",
+  "new": "and \"歸屬於母公司\" in name:",
+  "tests": [
+   "scripts/test_analyze.py",
+   "-k",
+   "test_direct_parent_row_is_found_by_its_name_not_its_type"
+  ]
+ },
+ {
+  "id": "F-FS1-41",
+  "desc": "來源直接給了歸屬母公司淨利也不用",
+  "file": "scripts/analyze.py",
+  "old": "    if fs_num(direct):\n        return direct, FS_NET_DIRECT, None",
+  "new": "    if False:\n        return direct, FS_NET_DIRECT, None",
+  "tests": [
+   "scripts/test_analyze.py",
+   "-k",
+   "test_direct_parent_row_is_found_by_its_name_not_its_type"
+  ]
+ },
+ {
+  "id": "F-FS1-42",
+  "desc": "同一天兩列直接給的淨利數字不一樣也照用",
+  "file": "scripts/analyze.py",
+  "old": "            if day in out and out[day] != val:\n                unclear.add(day)",
+  "new": "            if False:\n                unclear.add(day)",
+  "tests": [
+   "scripts/test_analyze.py",
+   "-k",
+   "test_two_different_direct_rows_on_one_day_are_not_trusted"
+  ]
  }
 ]
