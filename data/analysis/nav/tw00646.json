@@ -3,10 +3,10 @@
   "symbol": "00646",
   "source": "證交所 all_etf.txt（15:30 那一輪抓一次）",
   "note": "estNav／estPremiumPct 是投信的盤中預估（標「預估」）；officialNav 是前一營業日的官方淨值、隔天才拿得到、回填到那一天（標「確定」）；折溢價＝(價格 − 淨值) ÷ 淨值。最多留 800 列。",
-  "count": 760,
+  "count": 761,
   "firstDate": "2023-11-06",
-  "lastDate": "2026-12-18",
-  "updatedAt": "2026-12-18T15:31:27+08:00",
+  "lastDate": "2026-12-21",
+  "updatedAt": "2026-12-21T15:31:31+08:00",
   "backfill": {"file": "data/analysis/nav/tw00646.backfill.json", "backfilledOn": "2026-11-05", "rows": 700, "firstDate": "2023-11-06", "lastDate": "2026-09-22"},
   "rows": [
     {"d":"2023-11-06","officialNav":43.52,"officialClose":43.5,"officialPremiumPct":-0.046,"officialTag":"確定","officialLabel":"回補","officialNavSeenOn":"2026-11-05","dateSource":{"officialNav":"twse-etfortune","officialClose":"yahoo"}},
@@ -768,6 +768,7 @@
     {"d":"2026-12-15","time":"15:30:00","price":73.4,"estNav":73.54,"estPremiumPct":-0.19,"estTag":"預估","estLabel":"估算","units":654485000.0,"unitsChange":0.0,"officialNav":71.84,"officialClose":73.4,"officialPremiumPct":2.171,"officialTag":"確定","officialLabel":"單一來源","officialNavSeenOn":"2026-12-16"},
     {"d":"2026-12-16","time":"15:30:45","price":72.5,"estNav":72.19,"estPremiumPct":0.429,"estTag":"預估","estLabel":"估算","units":655985000.0,"unitsChange":0.0,"officialNav":72.62,"officialClose":72.5,"officialPremiumPct":-0.165,"officialTag":"確定","officialLabel":"單一來源","officialNavSeenOn":"2026-12-17"},
     {"d":"2026-12-17","time":"15:30:45","price":73.2,"estNav":73.19,"estPremiumPct":0.014,"estTag":"預估","estLabel":"估算","units":656485000.0,"unitsChange":1500000.0,"officialNav":74.98,"officialClose":73.2,"officialPremiumPct":-2.374,"officialTag":"確定","officialLabel":"單一來源","officialNavSeenOn":"2026-12-18"},
-    {"d":"2026-12-18","time":"15:30:30","price":74.8,"estNav":74.68,"estPremiumPct":0.161,"estTag":"預估","estLabel":"估算","units":655985000.0,"unitsChange":500000.0}
+    {"d":"2026-12-18","time":"15:30:30","price":74.8,"estNav":74.68,"estPremiumPct":0.161,"estTag":"預估","estLabel":"估算","units":655985000.0,"unitsChange":500000.0,"officialNav":76.13,"officialClose":74.8,"officialPremiumPct":-1.747,"officialTag":"確定","officialLabel":"單一來源","officialNavSeenOn":"2026-12-21"},
+    {"d":"2026-12-21","time":"15:30:30","price":76.2,"estNav":76.51,"estPremiumPct":-0.405,"estTag":"預估","estLabel":"估算","units":658485000.0,"unitsChange":-500000.0}
   ]
 }

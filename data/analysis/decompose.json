@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-18T15:31:26+08:00",
+ "generatedAt": "2026-12-21T15:31:10+08:00",
  "slot": "review",
  "labels": {
   "估算": "由公式或不同時點的資料推算出來的值，不是任何來源直接給的數字",
@@ -4011,12 +4011,12 @@
     "lastDate": "2026-10-28"
    },
    "gold_intl": {
-    "points": 334,
-    "lastDate": "2026-12-18"
+    "points": 336,
+    "lastDate": "2026-12-21"
    },
    "fx_usd": {
     "points": 400,
-    "lastDate": "2026-12-17",
+    "lastDate": "2026-12-18",
     "originNote": "原始出處：臺灣銀行牌告匯率（每日一筆，經 FinMind TaiwanExchangeRate 取得）"
    }
   }
@@ -5502,16 +5502,16 @@
   },
   "inputs": {
    "tw00646": {
-    "bars": 575,
-    "lastBar": "2026-12-07"
+    "bars": 576,
+    "lastBar": "2026-12-14"
    },
    "gspc": {
-    "bars": 2971,
-    "lastBar": "2026-12-07"
+    "bars": 2972,
+    "lastBar": "2026-12-14"
    },
    "fx_usd": {
-    "bars": 1082,
-    "lastBar": "2026-12-11"
+    "bars": 1083,
+    "lastBar": "2026-12-18"
    }
   }
  },
@@ -5526,45 +5526,34 @@
   "windows": {
    "1y": {
     "weeks": 52,
-    "from": "2025-12-05",
-    "through": "2026-12-11",
-    "rCnyTwdPct": 12.081,
-    "rUsdTwdPct": 5.954,
-    "rUsdCnyPct": -5.562,
-    "combinedPct": 12.194,
-    "residualPct": -0.113
+    "from": "2025-12-12",
+    "through": "2026-12-18",
+    "rCnyTwdPct": 11.679,
+    "rUsdTwdPct": 6.242,
+    "rUsdCnyPct": -4.997,
+    "combinedPct": 11.83,
+    "residualPct": -0.151
    },
    "3y": {
     "weeks": 156,
-    "from": "2023-12-01",
-    "through": "2026-12-11",
-    "rCnyTwdPct": 12.617,
-    "rUsdTwdPct": 5.18,
-    "rUsdCnyPct": -5.439,
-    "combinedPct": 11.229,
-    "residualPct": 1.387
+    "from": "2023-12-08",
+    "through": "2026-12-18",
+    "rCnyTwdPct": 12.751,
+    "rUsdTwdPct": 5.531,
+    "rUsdCnyPct": -6.378,
+    "combinedPct": 12.72,
+    "residualPct": 0.031
    }
   },
   "summary52": {
    "n": 52,
-   "from": "2025-12-12",
-   "through": "2026-12-11",
-   "medianPct": 0.007,
+   "from": "2025-12-19",
+   "through": "2026-12-18",
+   "medianPct": 0.004,
    "minPct": -0.496,
    "maxPct": 0.332
   },
   "weekly": [
-   {
-    "week": "2026-06-15",
-    "dCny": "2026-06-18",
-    "cnyTwdMid": 4.669,
-    "dUsd": "2026-06-18",
-    "usdTwdMid": 31.58,
-    "dUsdCny": "2026-06-15",
-    "usdCny": 6.7686,
-    "implied": 4.6657,
-    "residualPct": 0.072
-   },
    {
     "week": "2026-06-22",
     "dCny": "2026-06-26",
@@ -5839,20 +5828,31 @@
     "usdCny": 6.6781,
     "implied": 4.9565,
     "residualPct": -0.05
+   },
+   {
+    "week": "2026-12-14",
+    "dCny": "2026-12-18",
+    "cnyTwdMid": 4.934,
+    "dUsd": "2026-12-18",
+    "usdTwdMid": 33.105,
+    "dUsdCny": "2026-12-14",
+    "usdCny": 6.7052,
+    "implied": 4.9372,
+    "residualPct": -0.065
    }
   ],
   "inputs": {
    "fx_cny": {
-    "bars": 721,
-    "lastBar": "2026-12-11"
+    "bars": 722,
+    "lastBar": "2026-12-18"
    },
    "fx_usd": {
-    "bars": 1082,
-    "lastBar": "2026-12-11"
+    "bars": 1083,
+    "lastBar": "2026-12-18"
    },
    "usdcny": {
-    "bars": 1299,
-    "lastBar": "2026-12-07"
+    "bars": 1300,
+    "lastBar": "2026-12-14"
    }
   }
  }
