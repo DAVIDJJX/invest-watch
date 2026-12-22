@@ -2122,6 +2122,8 @@ FS_EQUITY_PARENT = "EquityAttributableToOwnersOfParent"    # 只在資產負債�
 #   淨利率、ROE、EPS 推算都不拿它算（Codex 第 1 輪 4992091947；FinMind 的官方欄位範例寫的就是綜合損益總額）。
 FS_NET_INCOME = "IncomeAfterTaxes"                         # 綜合損益表：本期淨利（淨損），含非控制權益
 FS_NET_DIRECT, FS_NET_CHECKED = "direct", "checked"        # 歸屬母公司淨利哪來的：來源直接給的那一列／本期淨利（用公布的 EPS 核對過才用）
+# 畫面上逐季標的那幾個字（2026-12-22 裁決丙：算法不變，逐季標出用的是哪一種）。前端只照 JSON 的 netIncomeLabels 印，不自己另寫一份。
+FS_NET_LABELS = {FS_NET_DIRECT: "來源直接給", FS_NET_CHECKED: "本期淨利，EPS 核對過"}
 FS_NET_NOTE = ("歸屬母公司淨利：來源的綜合損益表直接有「淨利（淨損）歸屬於母公司業主」那一列就用它；沒有的話用「本期淨利（淨損）」（含非控制權益），"
                "而且只在它除以那一季的股數之後，跟公布的 EPS 差不超過 %g%% 時才用，對不上就寫資料不足。"
                "綜合損益表裡 type 叫 EquityAttributableToOwnersOfParent 的那一項是「綜合損益總額歸屬於母公司業主」（含其他綜合損益），不拿來算任何獲利數字。"
@@ -2349,6 +2351,12 @@ def fs_net_gap(qs):
     return ""
 
 
+def fs_net_sources(qs):
+    """這幾季的歸屬母公司淨利各是哪一種：[{"q": 季, "source": FS_NET_DIRECT 或 FS_NET_CHECKED}]，照給的順序、一季一筆。
+    只在每一季都有值的時候才叫它（ROE、淨利率算得出來的時候）；畫面拿它寫「這個數字用的是哪一種淨利」。"""
+    return [{"q": q["q"], "source": q["netIncomeSource"]} for q in qs]
+
+
 def fs_quarter_table(quarters):
     """最近 FS_QUARTERS 季（有的才列），舊到新；每季帶淨利率（歸屬母公司淨利 ÷ 營收）。"""
     out = []
@@ -2389,7 +2397,7 @@ def fs_ttm(quarters, balance):
         out["roeReason"] = "資料不足：缺 %s 或 %s 的權益（期初、期末）" % (begin_day, end_day)
     else:
         out.update({"roePct": round(sum(q["netIncomeParent"] for q in qs) / ((begin + end) / 2.0) * 100.0, 2),
-                    "equityFrom": begin_day, "equityThrough": end_day})
+                    "equityFrom": begin_day, "equityThrough": end_day, "netIncomeSources": fs_net_sources(qs)})
     return out
 
 
@@ -2487,7 +2495,7 @@ def fs_forecast(quarters, rev, balance, made_on):
     lo, mid, hi = eps3(rows)
     out = {"label": LABEL_FORECAST, "madeOn": made_on,
            "basis": {"statementsThrough": last["q"], "revenueThrough": months[-1], "fillMonths": fill_months, "fillRevenue": int(round(fill)),
-                     "margins": [{"q": q["q"], "pct": round(r * 100.0, 2)} for q, r in zip(qs, raw)],
+                     "margins": [{"q": q["q"], "pct": round(r * 100.0, 2)} for q, r in zip(qs, raw)], "netIncomeSources": fs_net_sources(qs),
                      "marginLowPct": round(rates[0] * 100.0, 2), "marginMidPct": round(rates[1] * 100.0, 2), "marginHighPct": round(rates[2] * 100.0, 2),
                      "shareCount": int(round(count)), "shareDate": last["date"], "parValue": FS_PAR_VALUE,
                      "impliedEps": round(implied, 2), "reportedEps": last["eps"]},
@@ -2587,13 +2595,16 @@ def build_fundamentals(assets, f, offline, paths, problems, now):
     status：ok（有財報）／notApplicable（不是個股）／noSource（個股，但這一版沒有來源）／unavailable（這一輪抓不到，或離線又沒有上一輪的可沿用）。
     抓不到的那一筆不帶任何舊數字，只把推算對帳的紀錄（forecastLog、pendingForecasts）原樣帶著，免得斷掉。"""
     prev, prev_err = fs_load_previous(paths)
-    out = {"label": LABEL_SINGLE, "forecastLabel": LABEL_FORECAST, "source": FS_SOURCE_NOTE,
+    out = {"label": LABEL_SINGLE, "forecastLabel": LABEL_FORECAST, "source": FS_SOURCE_NOTE, "netIncomeLabels": dict(FS_NET_LABELS),
            "thresholds": {"window": FS_STATE_WINDOW, "windowYears": dict(FS_WINDOW_YEARS)[FS_STATE_WINDOW],
                           "lowPct": FS_PER_LOW_PCT, "highPct": FS_PER_HIGH_PCT},
            "method": {
                "percentile": "百分位＝視窗（近 5 年／近 10 年，到最新一筆為止）裡比現在低的日子佔幾 %；跟現在一樣的不算；來源寫 0 或空白的日子不算",
                "state": "估值的狀態只看本益比的 10 年百分位：低於 %g%%＝本益比偏低、高於 %g%%＝本益比偏高、其餘＝中間；都是跟它自己的過去比" % (FS_PER_LOW_PCT, FS_PER_HIGH_PCT),
                "ttm": "近四季 EPS＝最近 %d 季單季 EPS 相加；ROE＝近四季歸屬母公司淨利 ÷ 期初與期末權益（資產負債表的歸屬於母公司業主之權益）的平均" % FS_TTM_QUARTERS,
+               "netIncome": "每一季的歸屬母公司淨利都標出是哪一種：「%s」＝來源的綜合損益表直接有那一列；「%s」＝來源沒有那一列，用的是本期淨利（含非控制權益），"
+                            "而且除以那一季的股數之後跟公布的 EPS 差不超過 %g%%。ROE 與推算用的淨利率各自寫明用到的那幾季是哪一種"
+                            % (FS_NET_LABELS[FS_NET_DIRECT], FS_NET_LABELS[FS_NET_CHECKED], FS_SHARE_CHECK_PCT),
                "revenue": "月營收的月份照來源的 revenue_year／revenue_month（來源的 date 欄是次月 1 日，不是所屬月份）；年增率＝跟去年同月比",
                "forecast": "下一季營收＝已公布月份的實際值＋還沒公布的月份用已公布的最近 %d 個月平均代入；淨利率取最近 %d 季的最低／平均／最高；"
                            "EPS＝營收 × 淨利率 ÷ 股數（股本 ÷ %g）；全年＝已公布各季的 EPS＋還沒公布各季的推算"

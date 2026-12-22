@@ -453,6 +453,23 @@
           if (G.define('本益比').indexOf('跟它自己的過去比') < 0) p.push('「本益比」的解釋要寫明只跟自己的過去比');
         });
 
+        check('net_income_note_says_which_kind_each_quarter_used', function (p) {
+          /* FS1 第 03 包（2026-12-22 裁決丙）。對照組：不只一種時只寫第一種、標籤不照 JSON 而是前端自己寫、或對不到標籤時照樣猜一種 → 這一條會紅。 */
+          var L = { direct: '測試甲', checked: '測試乙' };
+          function it(q, s) { return { q: q, source: s }; }
+          same(p, '都同一種', P.netIncomeNote([it('2025Q3', 'direct'), it('2025Q4', 'direct'), it('2026Q1', 'direct'), it('2026Q2', 'direct')], L), '4 季都是「測試甲」');
+          same(p, '另一種', P.netIncomeNote([it('2026Q1', 'checked'), it('2026Q2', 'checked')], L), '2 季都是「測試乙」');
+          same(p, '不只一種：照出現的順序，一種一段', P.netIncomeNote([it('2025Q3', 'checked'), it('2025Q4', 'direct'), it('2026Q1', 'checked'), it('2026Q2', 'direct')], L),
+               '2025Q3、2026Q1 是「測試乙」；2025Q4、2026Q2 是「測試甲」');
+          same(p, '舊的分析檔沒有這一欄：不多寫', P.netIncomeNote(undefined, L) + '｜' + P.netIncomeNote([], L) + '｜' + P.netIncomeNote(null, null), '｜｜');
+          same(p, '對不到標籤：照實寫沒有標明，不猜', P.netIncomeNote([it('2026Q1', 'direct'), it('2026Q2', 'unknown')], L), '2026Q1 是「測試甲」；2026Q2 是「分析檔沒有標明是哪一種」');
+          same(p, '整份沒有標籤', P.netIncomeNote([it('2026Q1', 'direct'), it('2026Q2', 'checked')], undefined), '2 季都是「分析檔沒有標明是哪一種」');
+          same(p, '單一季的標籤', P.netIncomeLabel('direct', L) + '｜' + P.netIncomeLabel('checked', L) + '｜' + P.netIncomeLabel('toString', L) + '｜' + P.netIncomeLabel(null, L) + '｜' + P.netIncomeLabel('direct', null),
+               '測試甲｜測試乙｜分析檔沒有標明是哪一種｜分析檔沒有標明是哪一種｜分析檔沒有標明是哪一種');
+          same(p, '沒有標明的那句話只有一份', P.NET_UNLABELLED, '分析檔沒有標明是哪一種');
+          if (P.KINDS.indexOf('netIncomeNote') >= 0) p.push('這不是白話句型，不該混進 KINDS');
+        });
+
         check('glossary_has_the_required_terms_and_opens_on_click', function (p) {
           ['波動', '回檔', '百分位', '相關係數', '追蹤差', '折溢價', '即期', '現鈔', '預算池',
            '面向', '狀態詞', '保底', '歷史模擬', '視窗重疊',                                       // A1-7 規格點名的

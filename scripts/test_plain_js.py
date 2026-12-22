@@ -73,7 +73,7 @@ class TestPlainJs(unittest.TestCase):
 
     def test_page_really_ran(self):
         self.assertTrue(self.report.get("loaded"), "測試頁沒有載到 js/plain.js 或 js/glossary.js")
-        self.assertEqual(self.report.get("total"), 15)
+        self.assertEqual(self.report.get("total"), 16)
 
     def test_three_states_follow_the_rules(self):
         """對照組：匯率位置的門檻改壞（60 改成 80）→ 這一條會紅。"""
@@ -126,6 +126,10 @@ class TestPlainJs(unittest.TestCase):
     def test_fundamentals_terms_are_in_the_glossary(self):
         """FS1。對照組：名詞解釋少了「推算」→ 這一條會紅。"""
         self.case("fundamentals_terms_are_in_the_glossary")
+
+    def test_net_income_note_says_which_kind_each_quarter_used(self):
+        """FS1 第 03 包（裁決丙）。對照組：不只一種時只寫第一種、或標籤不照分析檔給的 → 這一條會紅。"""
+        self.case("net_income_note_says_which_kind_each_quarter_used")
 
     def test_glossary(self):
         self.case("glossary_has_the_required_terms_and_opens_on_click")

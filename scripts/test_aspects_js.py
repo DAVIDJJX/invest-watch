@@ -52,7 +52,7 @@ class TestAspectsJs(unittest.TestCase):
 
     def test_page_really_ran(self):
         self.assertTrue(self.report.get("loaded"), "測試頁沒有載到 indicators／plain／glossary／card-analysis 其中一支")
-        self.assertEqual(self.report.get("total"), 33)
+        self.assertEqual(self.report.get("total"), 34)
 
     def test_aspects_order_word_number_rule(self):
         self.case("aspects_come_in_a_fixed_order_each_with_word_number_and_rule")
@@ -161,6 +161,10 @@ class TestAspectsJs(unittest.TestCase):
     def test_valuation_detail(self):
         """對照組：推算的那兩列沒有標「推算」→ 這一條會紅。"""
         self.case("valuation_detail_lists_ratios_earnings_revenue_and_labelled_forecasts")
+
+    def test_valuation_roe_says_which_net_income_it_used(self):
+        """FS1 第 03 包（裁決丙）。對照組：卡片的 ROE 不寫用的是哪一種淨利 → 這一條會紅。"""
+        self.case("valuation_roe_says_which_net_income_it_used")
 
     def test_valuation_three_kinds_of_no_state(self):
         """對照組：未接來源寫成不適用、或抓不到寫成資料不足 → 這一條會紅。"""

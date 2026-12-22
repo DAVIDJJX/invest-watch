@@ -560,6 +560,11 @@
                         pctText(f.basis.marginHighPct) + '）' : ((d && d.reason) || (f && f.reason) || ''),
              plain: Pl.sentence('epsForecast', { low: d && d.epsLow, mid: d && d.epsMid, high: d && d.epsHigh, q: d && d.q, year: d && d.year, monthsActual: d && d.monthsActual }) };
   }
+  /* 2026-12-22 裁決丙：ROE 那一格寫明近四季的歸屬母公司淨利用的是哪一種（字照分析檔的 netIncomeLabels）；舊的分析檔沒有這一欄就不多寫。 */
+  function roeNetNote(t, labels) {
+    var Pl = global.Plain, s = Pl && Pl.netIncomeNote ? Pl.netIncomeNote(t.netIncomeSources, labels) : '';
+    return s ? '；歸屬母公司淨利 ' + s : '';
+  }
   function valuationAspect(asset, ctx) {
     var Pl = global.Plain;
     var out = { aspect: 'valuation', facts: [], extra: [], dates: '' };
@@ -583,7 +588,7 @@
     out.facts.push({ term: 'EPS', k: '近四季 EPS', v: isNum(t.eps) ? num(t.eps, 2) + ' 元' : '資料不足', label: t.label || e.label || '單一來源', date: t.through || '',
                      note: isNum(t.eps) ? (t.quarters || []).join('、') + ' 四季相加' : (t.reason || ''), plain: Pl.sentence('epsTtm', { eps: t.eps }) });
     out.facts.push({ term: 'ROE', k: 'ROE（近四季）', v: isNum(t.roePct) ? pctText(t.roePct) : '資料不足', label: t.label || e.label || '單一來源', date: t.equityThrough || t.through || '',
-                     note: isNum(t.roePct) ? '期初 ' + t.equityFrom + '、期末 ' + t.equityThrough + ' 的權益取平均' : (t.roeReason || t.reason || ''),
+                     note: isNum(t.roePct) ? '期初 ' + t.equityFrom + '、期末 ' + t.equityThrough + ' 的權益取平均' + roeNetNote(t, fs.netIncomeLabels) : (t.roeReason || t.reason || ''),
                      plain: Pl.sentence('roe', { pct: t.roePct }) });
     var months = (e.revenue && e.revenue.months) || [], m = months[months.length - 1];
     out.facts.push({ term: '月營收年增', k: '最新月營收年增', v: m && isNum(m.yoyPct) ? signedPct(m.yoyPct) : '資料不足', label: (e.revenue && e.revenue.label) || '單一來源',

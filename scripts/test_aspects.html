@@ -821,6 +821,30 @@
           same(p, '推算的標記照 JSON', of(CA.aspects(ASSETS.tw2330, ctx(T10, { risk: relabel })), 'valuation').facts[6].label, '測試標記');
         });
 
+        check('valuation_roe_says_which_net_income_it_used', function (p) {
+          /* FS1 第 03 包（2026-12-22 裁決丙）。對照組：ROE 那一格不寫用的是哪一種淨利、或字不照分析檔的 netIncomeLabels → 這一條會紅。 */
+          function withNet(sources, labels) {
+            var e = fsOk(), risk = clone(RISK);
+            if (sources) e.ttm.netIncomeSources = sources.map(function (s, i) { return { q: e.ttm.quarters[i], source: s }; });
+            risk.fundamentals.assets.tw2330 = e;
+            if (labels) risk.fundamentals.netIncomeLabels = labels;
+            return of(CA.aspects(ASSETS.tw2330, ctx(T10, { risk: risk })), 'valuation');
+          }
+          var L = { direct: '測試甲', checked: '測試乙' };
+          same(p, '四季同一種', withNet(['checked', 'checked', 'checked', 'checked'], L).facts[4].note, '期初 2025-06-30、期末 2026-06-30 的權益取平均；歸屬母公司淨利 4 季都是「測試乙」');
+          same(p, '不只一種', withNet(['direct', 'direct', 'checked', 'direct'], L).facts[4].note,
+               '期初 2025-06-30、期末 2026-06-30 的權益取平均；歸屬母公司淨利 2025Q3、2025Q4、2026Q2 是「測試甲」；2026Q1 是「測試乙」');
+          same(p, '舊的分析檔沒有這一欄：照原樣', withNet(null, L).facts[4].note, '期初 2025-06-30、期末 2026-06-30 的權益取平均');
+          same(p, '有季、沒有標籤：照實寫', withNet(['direct', 'direct', 'direct', 'direct'], null).facts[4].note, '期初 2025-06-30、期末 2026-06-30 的權益取平均；歸屬母公司淨利 4 季都是「分析檔沒有標明是哪一種」');
+          var a = withNet(['checked', 'checked', 'checked', 'checked'], L);
+          same(p, 'ROE 的數字與其他列不變', a.facts.map(function (f) { return f.v; }).join('｜'), '20.00 倍｜3.00 倍｜2.00%｜8.00 元｜20.00%｜+66.7%｜1.30～3.90 元｜7.50～12.50 元');
+          var d = box(CA.detail(a));
+          if (d.textContent.indexOf('歸屬母公司淨利 4 季都是「測試乙」') < 0) p.push('卡片細節的畫面上沒有印 ROE 用的是哪一種淨利');
+          var e = fsOk(); e.ttm = { eps: 8, roePct: null, label: '單一來源', quarters: ['2025Q3', '2025Q4', '2026Q1', '2026Q2'], through: '2026-06-30', roeReason: '資料不足：測試的原因',
+                                    netIncomeSources: [{ q: '2025Q3', source: 'direct' }] };
+          same(p, 'ROE 算不出來：只寫原因', valOf(e).facts[4].note, '資料不足：測試的原因');
+        });
+
         check('valuation_not_applicable_no_source_and_unavailable_are_three_things', function (p) {
           /* 對照組：未接來源寫成不適用、或抓不到寫成資料不足 → 這一條會紅。 */
           ['tw00646', 'tw00679b', 'twii', 'gold_twd', 'gold_bar', 'fx_usd', 'btc', 'wti'].forEach(function (id) {

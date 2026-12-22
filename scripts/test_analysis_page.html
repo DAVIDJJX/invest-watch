@@ -1001,6 +1001,46 @@
           if (la.querySelector('.fs-bars')) p.push('沒有季報就不畫長條');
           if (la.innerText.indexOf('資料不足：來源沒有季報') < 0 || la.innerText.indexOf('資料不足：來源沒有月營收') < 0) p.push('沒有季報、沒有月營收要寫明');
         });
+        check('fundamentals_net_income_kind_is_shown_per_quarter', function (p) {
+          /* FS1 第 03 包（2026-12-22 裁決丙：算法不變，畫面逐季標出用的是哪一種淨利）。
+             對照組：季表不標哪一種、沒有值的那一季只印橫線不寫原因、ROE 或推算的依據不寫用了哪一種、或字不照分析檔的 netIncomeLabels → 這一條會紅。 */
+          var r = JSON.parse(JSON.stringify(FIX.risk)), fs = r.fundamentals, e = fs.assets.tw9999;
+          fs.netIncomeLabels = { direct: '測試甲', checked: '測試乙' };
+          fs.method.netIncome = '測試：兩種淨利各是什麼';
+          e.quarters[0].netIncomeSource = 'direct'; e.quarters[1].netIncomeSource = 'checked'; e.quarters[3].netIncomeSource = 'checked';
+          e.quarters[2].netIncomeParent = null; e.quarters[2].marginPct = null; e.quarters[2].netIncomeReason = '測試：這一季對不上';
+          var all4 = ['2025Q3', '2025Q4', '2026Q1', '2026Q2'];
+          e.ttm.netIncomeSources = all4.map(function (q, i) { return { q: q, source: i === 0 ? 'direct' : 'checked' }; });
+          e.forecast.basis.netIncomeSources = all4.map(function (q) { return { q: q, source: 'direct' }; });
+          var d = document.createElement('div'); d.innerHTML = AnalysisDebug.renderFundamentals(r, {});
+          var a = d.querySelector('.fs-asset[data-fs-id="tw9999"]'), q = a.querySelectorAll('table')[1];
+          // 這一塊沒有掛到頁面上，innerText 不會替換行補空白：數字與標記會直接接在一起
+          function cells(i) { return Array.prototype.map.call(q.tBodies[0].rows[i].cells, function (c) { return c.innerText.replace(/\s+/g, ' ').trim(); }).join('｜'); }
+          same(p, '表頭不變', Array.prototype.map.call(q.tHead.rows[0].cells, function (c) { return c.innerText.trim(); }).join('｜'), '季｜季末日｜EPS（元）｜營收（億元）｜歸屬母公司淨利（億元）｜淨利率');
+          same(p, '來源直接給的那一季', cells(0), '2025Q3｜2025-09-30｜1.00｜100.0｜10.0測試甲｜10.00%');
+          same(p, '用本期淨利的那一季', cells(1), '2025Q4｜2025-12-31｜-2.00｜100.0｜-20.0測試乙｜-20.00%');
+          same(p, '沒有值的那一季寫資料不足與原因', cells(2), '2026Q1｜2026-03-31｜3.00｜100.0｜資料不足測試：這一季對不上｜—');
+          same(p, '每一季一個標記', Array.prototype.map.call(q.querySelectorAll('[data-fs="net-source"]'), function (x) { return x.innerText; }).join('｜'), '測試甲｜測試乙｜測試乙');
+          same(p, '原因有自己的標記', q.querySelector('[data-fs="net-reason"]').innerText, '測試：這一季對不上');
+          same(p, '兩種各是什麼', a.querySelector('[data-fs="net-method"]').innerText, '測試：兩種淨利各是什麼');
+          same(p, 'ROE 用的是哪一種', a.querySelector('[data-fs="roe-net"]').innerText.trim(), 'ROE 用的歸屬母公司淨利：2025Q3 是「測試甲」；2025Q4、2026Q1、2026Q2 是「測試乙」');
+          same(p, '近四季那一行接在權益後面', a.querySelector('[data-fs="ttm"]').innerText.replace(/\s+/g, ' ').trim(),
+               '近四季 EPS：4.00 元（2025Q3、2025Q4、2026Q1、2026Q2） ROE：20.00%（權益取 2025-06-30 與 2026-06-30 的平均） ROE 用的歸屬母公司淨利：2025Q3 是「測試甲」；2025Q4、2026Q1、2026Q2 是「測試乙」');
+          same(p, '推算的淨利率用的是哪一種', a.querySelector('[data-fs="forecast-net"]').innerText, '算淨利率用的歸屬母公司淨利：4 季都是「測試甲」。');
+          if (a.querySelector('[data-fs="forecast-basis"]').nextElementSibling !== a.querySelector('[data-fs="forecast-net"]')) p.push('這一行要接在推算的依據後面');
+          // 標籤照 JSON：分析檔沒有給標籤時照實寫沒有標明，不自己補字
+          delete fs.netIncomeLabels;
+          d.innerHTML = AnalysisDebug.renderFundamentals(r, {});
+          same(p, '沒有標籤時不猜', d.querySelector('.fs-asset[data-fs-id="tw9999"] [data-fs="net-source"]').innerText, '分析檔沒有標明是哪一種');
+          // ROE 算不出來：不寫用了哪一種（那時候沒有東西可標）
+          var no = JSON.parse(JSON.stringify(r)); no.fundamentals.assets.tw9999.ttm = { eps: 4, roePct: null, quarters: all4, roeReason: '資料不足：測試', netIncomeSources: [{ q: '2025Q3', source: 'direct' }] };
+          d.innerHTML = AnalysisDebug.renderFundamentals(no, {});
+          if (d.querySelector('[data-fs="roe-net"]')) p.push('ROE 算不出來時不該寫用了哪一種淨利');
+          // 舊的分析檔（沒有這幾欄）：照原樣，不多寫
+          var old = $('#fundamentals .fs-asset[data-fs-id="tw9999"]');
+          if (old.querySelector('[data-fs="net-source"], [data-fs="net-reason"], [data-fs="net-method"], [data-fs="roe-net"], [data-fs="forecast-net"]')) p.push('分析檔沒有這幾欄時不該多寫任何標記');
+        });
+
         check('fundamentals_forecast_is_labelled_and_shows_its_inputs', function (p) {
           /* 對照組：推算的數字沒有標「推算」、或代入的月份沒有寫是代入 → 這一條會紅。 */
           var a = $('#fundamentals .fs-asset[data-fs-id="tw9999"]');

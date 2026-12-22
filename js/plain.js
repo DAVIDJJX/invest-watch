@@ -459,6 +459,26 @@
              d.monthsActual + ' 個月用已公布的營收，其餘用最近幾個月的平均代入。這是推算，不是公布的數字。';
     }
   };
+  /* FS1（2026-12-22 裁決丙）：歸屬母公司淨利用的是哪一種，照分析檔寫的標出來；這裡只排字，不判斷。
+     labels＝risk.json 的 fundamentals.netIncomeLabels（字是 scripts/analyze.py 的 FS_NET_LABELS，前端不另寫一份）。
+     netIncomeNote(items)：items＝[{q, source}]。都同一種 →「4 季都是「…」」；不只一種 → 照出現的順序一種一段、用「；」隔開。
+     沒有資料（舊的分析檔沒有這一欄）回空字串，畫面就不多寫；有季卻對不到標籤的，照實寫沒有標明，不猜。 */
+  var NET_UNLABELLED = '分析檔沒有標明是哪一種';
+  function netIncomeLabel(source, labels) {
+    return (source && labels && typeof labels[source] === 'string' && labels[source]) || NET_UNLABELLED;
+  }
+  function netIncomeNote(items, labels) {
+    var list = (items || []).filter(function (x) { return x && x.q; });
+    if (!list.length) return '';
+    var order = [], by = {};
+    list.forEach(function (x) {
+      var name = netIncomeLabel(x.source, labels);
+      if (!by[name]) { by[name] = []; order.push(name); }
+      by[name].push(x.q);
+    });
+    if (order.length === 1) return list.length + ' 季都是「' + order[0] + '」';
+    return order.map(function (name) { return by[name].join('、') + ' 是「' + name + '」'; }).join('；');
+  }
   function sentence(kind, data) {
     var f = SENTENCES[kind];
     if (!f) return NA;
@@ -474,6 +494,7 @@
     ASPECTS: ASPECTS, ICONS: ICONS, PREMIUM_RULE: PREMIUM_RULE, premiumRule: premiumRule, KINDS: Object.keys(SENTENCES),
     lampState: lampState, fxPositionState: fxPositionState, costState: costState, premiumState: premiumState, riskState: riskState,
     valuationState: valuationState, valuationRule: valuationRule, VALUATION_NOTE: VALUATION_NOTE,
+    netIncomeLabel: netIncomeLabel, netIncomeNote: netIncomeNote, NET_UNLABELLED: NET_UNLABELLED,
     accumulating: accumulating, insufficient: insufficient, notApplicable: notApplicable, unavailable: unavailable,
     badge: badge, iconHtml: iconHtml, sentence: sentence, line: line,
     // A2a：趨勢

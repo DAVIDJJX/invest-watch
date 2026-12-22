@@ -473,7 +473,23 @@
              '" style="width:' + w.toFixed(1) + '%"></i></span><span class="fs-bar-v">' + esc(num(q.eps, 2)) + ' 元</span></div>';
     }).join('') + '</div>';
   }
-  function fsForecast(f, label, method) {
+  /* 2026-12-22 裁決丙：每一季的歸屬母公司淨利下面標出用的是哪一種；沒有值的那一季寫資料不足與原因，不只印一條橫線。
+     舊的分析檔沒有這兩欄的時候照原樣印（不多寫、也不猜）。 */
+  function fsNetCell(q, labels) {
+    var P = window.Plain;
+    if (q.netIncomeSource && P && P.netIncomeLabel) {
+      return tdRaw(esc(yi(q.netIncomeParent)) + '<div class="muted" data-fs="net-source">' + esc(P.netIncomeLabel(q.netIncomeSource, labels)) + '</div>');
+    }
+    if (q.netIncomeReason && typeof q.netIncomeParent !== 'number') {
+      return tdRaw('資料不足<div class="muted" data-fs="net-reason">' + esc(q.netIncomeReason) + '</div>');
+    }
+    return td(yi(q.netIncomeParent));
+  }
+  function fsNetNote(items, labels) {
+    var P = window.Plain;
+    return P && P.netIncomeNote ? P.netIncomeNote(items, labels) : '';
+  }
+  function fsForecast(f, label, method, labels) {
     var h = '<h4>EPS ' + term('推算') + '（照規則算的，不是公布的數字）</h4>';
     if (!f || f.reason || !f.nextQuarter) return h + '<p class="muted" data-fs="forecast-none">' + esc((f && f.reason) || '資料不足') + '</p>';
     var nq = f.nextQuarter, fy = f.fullYear || {}, b = f.basis || {};
@@ -489,6 +505,8 @@
          ' → 最低 ' + esc(pctText(b.marginLowPct)) + '、平均 ' + esc(pctText(b.marginMidPct)) + '、最高 ' + esc(pctText(b.marginHighPct)) +
          '。股數 ' + esc(num(b.shareCount, 0)) + ' 股（' + esc(b.shareDate) + ' 的股本 ÷ ' + esc(b.parValue) + '；用它回算那一季的 EPS 是 ' + esc(num(b.impliedEps, 2)) +
          '、公布的是 ' + esc(num(b.reportedEps, 2)) + '）。</p>';
+    var netNote = fsNetNote(b.netIncomeSources, labels);
+    if (netNote) h += '<p class="muted" data-fs="forecast-net">算淨利率用的歸屬母公司淨利：' + esc(netNote) + '。</p>';
     if (fy.reason) {
       h += '<p class="muted" data-fs="forecast-year">' + esc(fy.year) + ' 全年：' + esc(fy.reason) + '</p>';
     } else {
@@ -550,13 +568,15 @@
       h += '<h4>最近 ' + qs.length + ' 季的單季 ' + term('EPS') + '</h4>';
       if (!qs.length) h += '<p class="muted">資料不足：來源沒有季報</p>';
       else h += fsBars(qs) + '<div class="fx-wrap">' + table(['季', '季末日', 'EPS（元）', '營收（億元）', '歸屬母公司淨利（億元）', '淨利率'], qs.map(function (q) {
-        return [td(q.q), dateCell(q.date), td(num(q.eps, 2)), td(yi(q.revenue)), td(yi(q.netIncomeParent)), td(pctText(q.marginPct))];
-      })) + '</div>';
+        return [td(q.q), dateCell(q.date), td(num(q.eps, 2)), td(yi(q.revenue)), fsNetCell(q, fs.netIncomeLabels), td(pctText(q.marginPct))];
+      })) + '</div>' + (method.netIncome ? '<p class="muted" data-fs="net-method">' + esc(method.netIncome) + '</p>' : '');
+      var roeNet = typeof t.roePct === 'number' ? fsNetNote(t.netIncomeSources, fs.netIncomeLabels) : '';
       h += '<p data-fs="ttm">近四季 EPS：<b>' + (typeof t.eps === 'number' ? esc(num(t.eps, 2)) + ' 元' : '資料不足') + '</b>' +
            (typeof t.eps === 'number' ? '<span class="muted">（' + esc((t.quarters || []).join('、')) + '）</span>' : '<span class="muted">　' + esc(t.reason || '') + '</span>') +
            '　' + term('ROE') + '：<b>' + (typeof t.roePct === 'number' ? esc(pctText(t.roePct)) : '資料不足') + '</b>' +
            (typeof t.roePct === 'number' ? '<span class="muted">（權益取 ' + esc(t.equityFrom) + ' 與 ' + esc(t.equityThrough) + ' 的平均）</span>'
-                                          : '<span class="muted">　' + esc(t.roeReason || t.reason || '') + '</span>') + '</p>' +
+                                          : '<span class="muted">　' + esc(t.roeReason || t.reason || '') + '</span>') +
+           (roeNet ? '<span class="muted" data-fs="roe-net">　ROE 用的歸屬母公司淨利：' + esc(roeNet) + '</span>' : '') + '</p>' +
            plain('epsTtm', { eps: t.eps }) + plain('roe', { pct: t.roePct });
       var rv = e.revenue || {}, ms = rv.months || [];
       h += '<h4>最近 ' + ms.length + ' 個月的營收與' + term('月營收年增', '年增率') + '</h4>';
@@ -564,7 +584,7 @@
       else h += table(['月份', '營收（億元）', '年增率'], ms.map(function (m) {
         return [td(m.month), td(yi(m.revenue)), tdRaw(typeof m.yoyPct === 'number' ? esc(signed(m.yoyPct, 2)) : '資料不足<div class="muted">' + esc(m.yoyReason || '') + '</div>')];
       })) + plain('revenueYoy', { pct: ms[ms.length - 1].yoyPct, month: ms[ms.length - 1].month }) + '<p class="muted">' + esc(method.revenue || '') + '</p>';
-      h += fsForecast(e.forecast, label, method.forecast) + fsLog(e, label) + '</div>';
+      h += fsForecast(e.forecast, label, method.forecast, fs.netIncomeLabels) + fsLog(e, label) + '</div>';
     });
     return h + notesList(fs.notes);
   }

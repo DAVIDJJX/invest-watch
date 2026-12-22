@@ -504,5 +504,173 @@
    "-k",
    "test_two_different_direct_rows_on_one_day_are_not_trusted"
   ]
+ },
+ {
+  "id": "F-FS1-43",
+  "desc": "兩種淨利的標籤對調",
+  "file": "scripts/analyze.py",
+  "old": "FS_NET_LABELS = {FS_NET_DIRECT: \"來源直接給\", FS_NET_CHECKED: \"本期淨利，EPS 核對過\"}",
+  "new": "FS_NET_LABELS = {FS_NET_DIRECT: \"本期淨利，EPS 核對過\", FS_NET_CHECKED: \"來源直接給\"}",
+  "tests": [
+   "scripts/test_analyze.py",
+   "-k",
+   "test_block_carries_the_words_the_page_prints_for_each_kind"
+  ]
+ },
+ {
+  "id": "F-FS1-44",
+  "desc": "ROE 與淨利率的清單不看每一季實際用的是哪一種，一律寫成來源直接給",
+  "file": "scripts/analyze.py",
+  "old": "return [{\"q\": q[\"q\"], \"source\": q[\"netIncomeSource\"]} for q in qs]",
+  "new": "return [{\"q\": q[\"q\"], \"source\": FS_NET_DIRECT} for q in qs]",
+  "tests": [
+   "scripts/test_analyze.py",
+   "-k",
+   "test_roe_and_margins_say_which_kind_each_quarter_used"
+  ]
+ },
+ {
+  "id": "F-FS1-45",
+  "desc": "分析檔不帶兩種淨利的標籤",
+  "file": "scripts/analyze.py",
+  "old": "\"netIncomeLabels\": dict(FS_NET_LABELS),",
+  "new": "\"netIncomeLabels\": {},",
+  "tests": [
+   "scripts/test_analyze.py",
+   "-k",
+   "test_block_carries_the_words_the_page_prints_for_each_kind"
+  ]
+ },
+ {
+  "id": "F-FS1-46",
+  "desc": "ROE 不帶用到的那四季各是哪一種淨利",
+  "file": "scripts/analyze.py",
+  "old": "\"equityFrom\": begin_day, \"equityThrough\": end_day, \"netIncomeSources\": fs_net_sources(qs)})",
+  "new": "\"equityFrom\": begin_day, \"equityThrough\": end_day})",
+  "tests": [
+   "scripts/test_analyze.py",
+   "-k",
+   "test_roe_and_margins_say_which_kind_each_quarter_used"
+  ]
+ },
+ {
+  "id": "F-FS1-47",
+  "desc": "推算的依據不帶算淨利率那幾季各是哪一種淨利",
+  "file": "scripts/analyze.py",
+  "old": " for q, r in zip(qs, raw)], \"netIncomeSources\": fs_net_sources(qs),",
+  "new": " for q, r in zip(qs, raw)],",
+  "tests": [
+   "scripts/test_analyze.py",
+   "-k",
+   "test_roe_and_margins_say_which_kind_each_quarter_used"
+  ]
+ },
+ {
+  "id": "F-FS1-48",
+  "desc": "不只一種淨利時只寫第一種，後面的季不見了",
+  "file": "js/plain.js",
+  "old": "    return order.map(function (name) { return by[name].join('、') + ' 是「' + name + '」'; }).join('；');",
+  "new": "    return by[order[0]].join('、') + ' 是「' + order[0] + '」';",
+  "tests": [
+   "scripts/test_plain_js.py",
+   "-k",
+   "test_net_income_note_says_which_kind_each_quarter_used"
+  ]
+ },
+ {
+  "id": "F-FS1-49",
+  "desc": "對不到標籤時不寫沒有標明，直接把內部代號印出來",
+  "file": "js/plain.js",
+  "old": "    return (source && labels && typeof labels[source] === 'string' && labels[source]) || NET_UNLABELLED;",
+  "new": "    return (source && labels && typeof labels[source] === 'string' && labels[source]) || String(source);",
+  "tests": [
+   "scripts/test_plain_js.py",
+   "-k",
+   "test_net_income_note_says_which_kind_each_quarter_used"
+  ]
+ },
+ {
+  "id": "F-FS1-50",
+  "desc": "分析頁的季表不標每一季用的是哪一種淨利",
+  "file": "js/analysis.js",
+  "old": "      return tdRaw(esc(yi(q.netIncomeParent)) + '<div class=\"muted\" data-fs=\"net-source\">' + esc(P.netIncomeLabel(q.netIncomeSource, labels)) + '</div>');",
+  "new": "      return td(yi(q.netIncomeParent));",
+  "tests": [
+   "scripts/test_analysis_page_js.py",
+   "-k",
+   "test_fundamentals_net_income_kind_is_shown_per_quarter"
+  ]
+ },
+ {
+  "id": "F-FS1-51",
+  "desc": "沒有淨利的那一季只印橫線，不寫資料不足與原因",
+  "file": "js/analysis.js",
+  "old": "      return tdRaw('資料不足<div class=\"muted\" data-fs=\"net-reason\">' + esc(q.netIncomeReason) + '</div>');",
+  "new": "      return td(yi(q.netIncomeParent));",
+  "tests": [
+   "scripts/test_analysis_page_js.py",
+   "-k",
+   "test_fundamentals_net_income_kind_is_shown_per_quarter"
+  ]
+ },
+ {
+  "id": "F-FS1-52",
+  "desc": "分析頁的 ROE 那一行不寫用的是哪一種淨利",
+  "file": "js/analysis.js",
+  "old": "      var roeNet = typeof t.roePct === 'number' ? fsNetNote(t.netIncomeSources, fs.netIncomeLabels) : '';",
+  "new": "      var roeNet = '';",
+  "tests": [
+   "scripts/test_analysis_page_js.py",
+   "-k",
+   "test_fundamentals_net_income_kind_is_shown_per_quarter"
+  ]
+ },
+ {
+  "id": "F-FS1-53",
+  "desc": "ROE 算不出來時照樣寫用了哪一種淨利",
+  "file": "js/analysis.js",
+  "old": "      var roeNet = typeof t.roePct === 'number' ? fsNetNote(t.netIncomeSources, fs.netIncomeLabels) : '';",
+  "new": "      var roeNet = fsNetNote(t.netIncomeSources, fs.netIncomeLabels);",
+  "tests": [
+   "scripts/test_analysis_page_js.py",
+   "-k",
+   "test_fundamentals_net_income_kind_is_shown_per_quarter"
+  ]
+ },
+ {
+  "id": "F-FS1-54",
+  "desc": "推算的依據不照分析檔的標籤寫用的是哪一種淨利",
+  "file": "js/analysis.js",
+  "old": "    var netNote = fsNetNote(b.netIncomeSources, labels);",
+  "new": "    var netNote = fsNetNote(b.netIncomeSources, null);",
+  "tests": [
+   "scripts/test_analysis_page_js.py",
+   "-k",
+   "test_fundamentals_net_income_kind_is_shown_per_quarter"
+  ]
+ },
+ {
+  "id": "F-FS1-55",
+  "desc": "卡片的 ROE 那一格不寫用的是哪一種淨利",
+  "file": "js/card-analysis.js",
+  "old": "    return s ? '；歸屬母公司淨利 ' + s : '';",
+  "new": "    return '';",
+  "tests": [
+   "scripts/test_aspects_js.py",
+   "-k",
+   "test_valuation_roe_says_which_net_income_it_used"
+  ]
+ },
+ {
+  "id": "F-FS1-56",
+  "desc": "卡片的 ROE 不照分析檔的標籤寫",
+  "file": "js/card-analysis.js",
+  "old": "roeNetNote(t, fs.netIncomeLabels)",
+  "new": "roeNetNote(t, null)",
+  "tests": [
+   "scripts/test_aspects_js.py",
+   "-k",
+   "test_valuation_roe_says_which_net_income_it_used"
+  ]
  }
 ]

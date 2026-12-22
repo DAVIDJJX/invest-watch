@@ -2131,6 +2131,49 @@ class TestFundamentalsNetIncome(unittest.TestCase):
         self.assertEqual((t["roePct"], t["equityFrom"], t["equityThrough"]), (20.0, "2025-06-30", "2026-06-30"))
         self.assertEqual(A.fs_ttm(q, {})["roeReason"], "資料不足：缺 2025-06-30 或 2026-06-30 的權益（期初、期末）")
 
+    def test_block_carries_the_words_the_page_prints_for_each_kind(self):
+        """2026-12-22 裁決丙：畫面逐季標出用的是哪一種。字只有一份（FS_NET_LABELS），寫進 JSON 給前端照印。
+        對照組：兩種的字對調、或 JSON 沒帶這份標籤 → 這一條會紅。"""
+        blk = A.build_fundamentals(FS_ASSETS, FsFetcher(), False, None, [], NOW)
+        self.assertEqual(blk["netIncomeLabels"], {"direct": "來源直接給", "checked": "本期淨利，EPS 核對過"})
+        self.assertEqual(set(blk["netIncomeLabels"]), {A.FS_NET_DIRECT, A.FS_NET_CHECKED})
+        self.assertIsNot(blk["netIncomeLabels"], A.FS_NET_LABELS)                                  # 給出去的是副本
+        why = blk["method"]["netIncome"]
+        self.assertIn("「來源直接給」＝來源的綜合損益表直接有那一列", why)
+        self.assertIn("「本期淨利，EPS 核對過」＝來源沒有那一列，用的是本期淨利（含非控制權益）", why)
+        self.assertIn("跟公布的 EPS 差不超過 5%", why)
+        self.assertEqual(A.FS_SHARE_CHECK_PCT, 5.0)                                                 # 門檻沒有因為這一包而動
+
+    def test_roe_and_margins_say_which_kind_each_quarter_used(self):
+        """ROE 與推算的淨利率各帶一份清單：用到的那四季，各是哪一種。對照組：清單漏季、或一律寫成同一種 → 這一條會紅。"""
+        four = ["2025Q3", "2025Q4", "2026Q1", "2026Q2"]
+        e = fs_entry()                                                                              # 假資料沒有直接給的那一列：四季都是核對過的本期淨利
+        want = [{"q": q, "source": A.FS_NET_CHECKED} for q in four]
+        self.assertEqual(e["ttm"]["netIncomeSources"], want)
+        self.assertEqual(e["forecast"]["basis"]["netIncomeSources"], want)
+        self.assertEqual([m["q"] for m in e["forecast"]["basis"]["margins"]], four)                 # 跟淨利率那一份是同樣的四季、同樣的順序
+        d = fs_entry(bodies=fs_bodies(TaiwanStockFinancialStatements=fs_body(fs_statement_rows(minority=30, direct="NetIncomeParent"))))
+        self.assertEqual(d["ttm"]["netIncomeSources"], [{"q": q, "source": A.FS_NET_DIRECT} for q in four])
+        self.assertEqual(d["forecast"]["basis"]["netIncomeSources"], [{"q": q, "source": A.FS_NET_DIRECT} for q in four])
+        # 只有最新一季有直接給的那一列（196，跟本期淨利 200 不一樣）：那一季用它、標 direct，其他三季照舊
+        mixed = fs_statement_rows() + [fs_long("2026-06-30", "NetIncomeParent", 196, name=FS_NAME_PARENT_NET)]
+        m = fs_entry(bodies=fs_bodies(TaiwanStockFinancialStatements=fs_body(mixed)))
+        self.assertEqual([x["source"] for x in m["ttm"]["netIncomeSources"]], [A.FS_NET_CHECKED, A.FS_NET_CHECKED, A.FS_NET_CHECKED, A.FS_NET_DIRECT])
+        self.assertEqual(m["forecast"]["basis"]["netIncomeSources"], m["ttm"]["netIncomeSources"])
+        self.assertEqual([r.get("netIncomeSource") for r in m["quarters"][-4:]], [x["source"] for x in m["ttm"]["netIncomeSources"]])   # 跟季表每一季寫的一樣
+        self.assertEqual((m["quarters"][-1]["netIncomeParent"], m["quarters"][-1]["marginPct"]), (196, 19.6))
+        self.assertEqual(m["ttm"]["roePct"], 19.9)                # (100＋200＋300＋196) ÷ 4000；算法沒變：有直接給的就用它
+
+    def test_no_kind_list_when_the_number_itself_is_missing(self):
+        """ROE 或淨利率算不出來時不帶這份清單（原因已經寫在資料不足那一句）。對照組：算不出來也硬給一份 → 這一條會紅。"""
+        e = fs_entry(bodies=fs_bodies(TaiwanStockFinancialStatements=fs_body(self.without("IncomeAfterTaxes"))))
+        self.assertNotIn("netIncomeSources", e["ttm"])
+        self.assertEqual(list(e["forecast"]), ["reason"])
+        q, _rev, bal = fs_parsed()
+        del bal["2025-06-30"]                                                                       # 淨利都在、少的是期初權益
+        self.assertNotIn("netIncomeSources", A.fs_ttm(q, bal))
+        self.assertEqual(A.fs_net_sources([]), [])
+
     def test_block_says_where_the_profit_number_comes_from(self):
         blk = A.build_fundamentals(FS_ASSETS, FsFetcher(), False, None, [], NOW)
         self.assertEqual(blk["notes"][-1], A.FS_NET_NOTE)
@@ -2574,6 +2617,21 @@ class TestFundamentalsDocsMatchConstants(unittest.TestCase):
         self.assertIn("跟公布的 EPS 差不超過 %g%% 時才用" % A.FS_SHARE_CHECK_PCT, sec)
         self.assertIn("綜合損益表裡 type 叫 `%s` 的那一項是「綜合損益總額歸屬於母公司業主」" % A.FS_EQUITY_PARENT, sec)
         self.assertIn("權益只從資產負債表拿", sec)
+
+    def test_net_income_kind_words_live_in_one_place(self):
+        """2026-12-22 裁決丙：文件寫的那兩種字跟 FS_NET_LABELS 一樣；前端三個檔都不另寫一份，只照 JSON 的 netIncomeLabels 印。"""
+        sec = self.section()
+        self.assertIn("寫「%s」或「%s」" % (A.FS_NET_LABELS[A.FS_NET_DIRECT], A.FS_NET_LABELS[A.FS_NET_CHECKED]), sec)
+        for field in ("`FS_NET_LABELS`", "`fundamentals.netIncomeLabels`", "`ttm.netIncomeSources`", "`forecast.basis.netIncomeSources`", "`netIncomeReason`"):
+            self.assertIn(field, sec)
+        plain = self.read("js/plain.js")
+        self.assertIn("「%s」" % re.search(r"var NET_UNLABELLED = '([^']+)';", plain).group(1), sec)
+        for rel in ("js/plain.js", "js/analysis.js", "js/card-analysis.js"):
+            src = self.read(rel)
+            for word in A.FS_NET_LABELS.values():
+                self.assertNotIn(word, src, rel)
+        self.assertIn("fsNetCell(q, fs.netIncomeLabels)", self.read("js/analysis.js"))
+        self.assertIn("roeNetNote(t, fs.netIncomeLabels)", self.read("js/card-analysis.js"))
 
     def test_card_and_page_wording_use_the_same_numbers(self):
         """卡片細節那一行與分析頁標題裡寫死的「8 季」「13 個月」，跟常數相等。"""

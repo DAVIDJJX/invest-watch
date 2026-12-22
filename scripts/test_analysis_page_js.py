@@ -80,7 +80,7 @@ class TestAnalysisDebugJs(unittest.TestCase):
 
     def test_page_really_ran(self):
         self.assertTrue(self.report.get("loaded"), "測試頁沒有載到 js/analysis-debug.js")
-        self.assertEqual(self.report.get("total"), 45)
+        self.assertEqual(self.report.get("total"), 46)
 
     # --- A1-6：換匯助手（一眼看懂、位置、成本、規則表、歷史模擬、私人設定） ---
     def test_fx_glance_row(self):
@@ -221,6 +221,10 @@ class TestAnalysisDebugJs(unittest.TestCase):
 
     def test_fundamentals_facts(self):
         self.case("fundamentals_ratios_quarters_and_revenue_are_facts_with_dates")
+
+    def test_fundamentals_net_income_kind_is_shown_per_quarter(self):
+        """FS1 第 03 包（裁決丙）。對照組：季表不標用的是哪一種淨利、或沒有值的那一季不寫原因 → 這一條會紅。"""
+        self.case("fundamentals_net_income_kind_is_shown_per_quarter")
 
     def test_fundamentals_forecast_is_labelled(self):
         """對照組：推算的數字沒有標「推算」、或代入的月份沒有寫是代入 → 這一條會紅。"""
