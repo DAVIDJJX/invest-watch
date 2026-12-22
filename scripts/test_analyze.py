@@ -1816,6 +1816,834 @@ class TestTradingWeek(unittest.TestCase):
             w.close()
 
 
+# --------------------------------------------------------------------------
+# FS1：個股財報事實＋EPS 推算（risk.json 的 fundamentals）
+#
+# 假資料一看就是假的：代號 9999、營收 300／400／500、淨利 100／200／300、股本 1000（股數 100）、本益比 10／20／30。
+# 釘住的事（對照組在 scripts/mutations_feature/FS1.json）：
+#   百分位只算「比現在低」的日子、視窗的起點那一天不算、涵蓋不到九成寫資料不足；三態門檻 20／80、剛好等於門檻算中間；
+#   季報只收季末日、已結束的季；ROE 用期初期末平均權益；月營收的月份只認 revenue_year／revenue_month（date 欄是次月 1 日）；
+#   還沒結束的月份不收（不偷看未來）；推算的三種情境（0／1／2 個月已公布）與全年合計；股數對不上公布的 EPS 就不推算；
+#   推算對帳只增不改；抓不到＝暫時讀不到（不是資料不足，也不沿用舊數字）；美股個股＝未接來源；ETF、黃金、匯率、指數＝不適用；
+#   離線與 dry-run 不發請求；輸出沒有擋字串、沒有會裝個人資料的鍵名；文件寫的數字跟常數一樣。
+# --------------------------------------------------------------------------
+
+FS_CODE = "9999"
+FS_QUARTERS = [("2024-09-30", 100), ("2024-12-31", 200), ("2025-03-31", 300), ("2025-06-30", 200),
+               ("2025-09-30", 100), ("2025-12-31", 200), ("2026-03-31", 300), ("2026-06-30", 200)]   # (季末日, 歸屬母公司淨利)；營收一律 1000
+FS_EQUITY = {"2025-06-30": 3000, "2026-06-30": 5000}                                                   # 其餘季末 4000
+FS_MONTHS = {"2026-07": 400, "2026-08": 500}                                                           # 其餘月份 300
+
+
+def fs_body(rows):
+    return {"msg": "success", "status": 200, "data": rows}
+
+
+def fs_long(day, typ, value, code=FS_CODE, name="假的"):
+    return {"date": day, "stock_id": code, "type": typ, "value": value, "origin_name": name}
+
+
+FS_NAME_PARENT_NET = "淨利（淨損）歸屬於母公司業主"
+FS_NAME_COMPREHENSIVE = "綜合損益總額歸屬於母公司業主"
+FS_OCI = 50                                   # 假的其他綜合損益：綜合損益總額一律比淨利多 50，誰拿它當淨利，數字就會差一截
+
+
+def fs_statement_rows(quarters=None, minority=0, direct=None):
+    """照來源實際的樣子（Codex 第 1 輪 4992091947）：type 叫 EquityAttributableToOwnersOfParent 的那一列是「綜合損益總額歸屬於母公司業主」，
+    不是淨利；「本期淨利（淨損）」含非控制權益（minority）。direct 給一個 type 名稱時，多一列來源直接給的「淨利（淨損）歸屬於母公司業主」。"""
+    out = []
+    for day, ni in (quarters or FS_QUARTERS):
+        out += [fs_long(day, "EPS", ni / 100.0, name="基本每股盈餘（元）"), fs_long(day, "Revenue", 1000, name="營業收入"),
+                fs_long(day, "IncomeAfterTaxes", ni + minority, name="本期淨利（淨損）"),
+                fs_long(day, "EquityAttributableToOwnersOfParent", ni + FS_OCI, name=FS_NAME_COMPREHENSIVE)]
+        if direct:
+            out.append(fs_long(day, direct, ni, name=FS_NAME_PARENT_NET))
+    return out
+
+
+def fs_balance_rows(quarters=None, capital=1000, equity=None):
+    eq = FS_EQUITY if equity is None else equity
+    out = []
+    for day, _ni in (quarters or FS_QUARTERS):
+        out += [fs_long(day, "OrdinaryShare", capital, name="普通股股本"),
+                fs_long(day, A.FS_EQUITY_PARENT, eq.get(day, 4000), name="歸屬於母公司業主之權益合計")]
+    return out
+
+
+def fs_revenue_rows(first="2024-01", last="2026-08", months=None, extra=()):
+    """一個月一列；date 欄照來源的寫法是「次月 1 日」，所屬月份在 revenue_year／revenue_month。"""
+    vals = FS_MONTHS if months is None else months
+    out = []
+    for i in range(A.fs_mindex(first), A.fs_mindex(last) + 1):
+        m = A.fs_mname(i)
+        out.append({"date": A.fs_mname(i + 1) + "-01", "stock_id": FS_CODE, "country": "Taiwan", "revenue": vals.get(m, 300),
+                    "revenue_month": int(m[5:7]), "revenue_year": int(m[:4]), "create_time": A.fs_mname(i + 1) + "-10"})
+    return out + list(extra)
+
+
+def fs_per_row(day, per=20, pbr=3.0, dy=2.0):
+    return {"date": day, "stock_id": FS_CODE, "dividend_yield": dy, "PER": per, "PBR": pbr}
+
+
+FS_PER_ROWS = [fs_per_row("2016-09-23", 10), fs_per_row("2016-09-24", 10), fs_per_row("2018-01-01", 10), fs_per_row("2020-01-01", 30),
+               fs_per_row("2021-09-23", 10), fs_per_row("2021-09-24", 30), fs_per_row("2024-01-01", 10), fs_per_row("2025-01-01", 20),
+               fs_per_row("2026-09-23", 20)]
+
+
+def fs_bodies(**over):
+    b = {"TaiwanStockPER": fs_body(FS_PER_ROWS), "TaiwanStockFinancialStatements": fs_body(fs_statement_rows()),
+         "TaiwanStockMonthRevenue": fs_body(fs_revenue_rows()), "TaiwanStockBalanceSheet": fs_body(fs_balance_rows())}
+    b.update(over)
+    return b
+
+
+class FsFetcher(object):
+    """假的 FinMind：照網址裡的 dataset 回對應的假回應；fail 裡的 dataset 丟 FetchError。白名單照查、只數請求、記網址。"""
+
+    def __init__(self, bodies=None, fail=()):
+        self.bodies, self.fail, self.count, self.urls = bodies or fs_bodies(), set(fail), 0, []
+
+    def get(self, url, **kw):
+        net_policy.assert_host_allowed(url)
+        self.count += 1
+        self.urls.append(url)
+        ds = re.search(r"dataset=([A-Za-z]+)", url).group(1)
+        if ds in self.fail:
+            raise fd.FetchError("假的失敗 HTTP 500")
+        return self.bodies[ds]
+
+
+FS_ASSETS = [{"id": "tw9999", "assetClass": "stock", "type": "twse_stock", "symbol": FS_CODE},
+             {"id": "fakeus", "assetClass": "stock", "type": "yahoo", "symbol": "FAKE"},
+             {"id": "tw0001", "assetClass": "index_etf", "type": "twse_stock", "symbol": "0001"},
+             {"id": "gold_twd", "assetClass": "gold_tw", "type": "bot_gold"},
+             {"id": "fx_usd", "assetClass": "fx", "type": "finmind_fx"},
+             {"id": "twii", "assetClass": "index", "type": "twse_index"},
+             {"id": "gold_twd_est", "assetClass": "gold_tw", "type": "gold_est", "estimateOf": "gold_twd"}]
+
+
+def fs_at(day):
+    y, m, d = [int(x) for x in day.split("-")]
+    return datetime(y, m, d, 15, 35, tzinfo=A.TPE)
+
+
+def fs_entry(now=NOW, bodies=None, prev=None):
+    return A.fs_asset(FS_CODE, FsFetcher(bodies), now, prev)
+
+
+def fs_parsed(now=NOW, revenue=None, quarters=None, capital=1000, minority=0, direct=None):
+    """→ (季, 月營收, 資產負債表)：給 fs_forecast 直接吃。"""
+    today = now.date()
+    bal = A.fs_pivot(fs_balance_rows(quarters, capital=capital))
+    q = A.fs_quarters(fs_statement_rows(quarters, minority=minority, direct=direct), today, bal)
+    rev, _dropped = A.fs_monthly_revenue(fs_revenue_rows() if revenue is None else revenue, today)
+    return q, rev, bal
+
+
+class TestFundamentalsValuation(unittest.TestCase):
+    def test_thresholds_are_the_only_copy(self):
+        """對照組：門檻 20 改成 25、或 80 改成 75 → 這一條會紅。前端不另寫一份，三態在 Python 判好、前端只照 key 換字。"""
+        self.assertEqual((A.FS_PER_LOW_PCT, A.FS_PER_HIGH_PCT, A.FS_STATE_WINDOW, dict(A.FS_WINDOW_YEARS)), (20.0, 80.0, "10y", {"5y": 5, "10y": 10}))
+        for rel in ("js/plain.js", "js/card-analysis.js", "js/analysis.js"):
+            with io.open(os.path.join(ROOT, rel), encoding="utf-8") as fh:
+                src = fh.read()
+            self.assertNotIn("FS_PER", src, rel)
+            self.assertIsNone(re.search(r"pct\s*[<>]=?\s*(20|80)\b", src), "%s 裡不可以自己拿百分位比 20／80" % rel)
+
+    def test_percentile_counts_only_days_below_inside_the_window(self):
+        """對照組：跟現在一樣的也算進去（< 改成 <=）、或視窗起點那一天也算 → 這一條會紅。"""
+        self.assertEqual(A.fs_days_below_pct(20, [10, 20, 30, 20]), 25.0)
+        self.assertIsNone(A.fs_days_below_pct(20, []))
+        v = A.fs_valuation(A.fs_per_rows(FS_PER_ROWS))
+        per = v["per"]
+        self.assertEqual((per["value"], per["date"], per["label"]), (20.0, "2026-09-23", "單一來源"))
+        w10, w5 = per["windows"]["10y"], per["windows"]["5y"]
+        self.assertEqual((w10["pct"], w10["n"], w10["from"], w10["through"], w10["years"]), (50.0, 8, "2016-09-24", "2026-09-23", 10))
+        self.assertEqual((w5["pct"], w5["n"], w5["from"]), (25.0, 4, "2021-09-24"))
+        self.assertEqual(v["pbr"]["windows"]["10y"]["pct"], 0.0)                                     # 每天都一樣：沒有任何一天比現在低
+        self.assertEqual(v["dividendYield"]["value"], 2.0)
+        self.assertEqual(v["date"], "2026-09-23")
+
+    def test_window_without_enough_history_is_insufficient(self):
+        """對照組：涵蓋不到九成也硬算 → 這一條會紅。"""
+        rows = [r for r in FS_PER_ROWS if r["date"] >= "2018-01-01"]
+        per = A.fs_valuation(A.fs_per_rows(rows))["per"]
+        self.assertIsNone(per["windows"]["10y"]["pct"])
+        self.assertEqual(per["windows"]["10y"]["reason"], "資料不足：近 10 年的視窗裡，資料從 2018-01-01 才開始（不到視窗的 90%）")
+        self.assertEqual(per["windows"]["5y"]["pct"], 25.0)
+        st = A.fs_state({"per": per})
+        self.assertEqual(st, {"key": "na", "reason": "資料不足：近 10 年的視窗裡，資料從 2018-01-01 才開始（不到視窗的 90%）"})
+
+    def test_zero_or_blank_ratio_is_not_a_value(self):
+        """虧損時來源把本益比寫成 0：那一天不算；最新一筆就是 0 → 資料不足，不拿 0 去排名。殖利率的 0 是真的 0。"""
+        rows = [dict(r) for r in FS_PER_ROWS]
+        rows[2]["PER"] = 0
+        per = A.fs_valuation(A.fs_per_rows(rows))["per"]
+        self.assertEqual((per["windows"]["10y"]["n"], per["windows"]["10y"]["pct"]), (7, round(3 / 7.0 * 100, 1)))
+        rows[-1]["PER"] = 0
+        rows[-1]["dividend_yield"] = 0
+        v = A.fs_valuation(A.fs_per_rows(rows))
+        self.assertIsNone(v["per"]["value"])
+        self.assertEqual(v["per"]["reason"], "資料不足：本益比 最新一筆（2026-09-23）來源沒有給數字")
+        self.assertEqual(v["dividendYield"]["value"], 0.0)
+        self.assertEqual(A.fs_state(v)["key"], "na")
+        self.assertEqual(A.fs_valuation([]), {"reason": "資料不足：來源這段期間沒有本益比資料"})
+        self.assertEqual(A.fs_state(A.fs_valuation([])), {"key": "na", "reason": "資料不足：來源這段期間沒有本益比資料"})
+
+    def test_state_boundaries(self):
+        """對照組：剛好 20 也算偏低（< 改成 <=）、或三態判反 → 這一條會紅。"""
+        def state(pct):
+            return A.fs_state({"per": {"windows": {"10y": {"pct": pct}, "5y": {"pct": 50.0}}}})
+        self.assertEqual(state(19.9), {"key": "low", "pct": 19.9, "window": "10y"})
+        self.assertEqual(state(20.0)["key"], "mid")
+        self.assertEqual(state(80.0)["key"], "mid")
+        self.assertEqual(state(80.1)["key"], "high")
+        self.assertEqual(state(0.0)["key"], "low")
+        only5 = A.fs_state({"per": {"windows": {"5y": {"pct": 5.0}}}})                              # 狀態只看 10 年那一個視窗
+        self.assertEqual(only5["key"], "na")
+
+
+class TestFundamentalsStatements(unittest.TestCase):
+    def test_only_finished_quarter_ends_with_eps_are_kept(self):
+        """對照組：不是季末日的列也收、或還沒結束的季也收 → 這一條會紅。"""
+        rows = fs_statement_rows() + [fs_long("2026-07-15", "EPS", 9.0), fs_long("2026-09-30", "EPS", 9.0),
+                                      fs_long("2024-06-30", "Revenue", 1000)]                    # 期中的日期／還沒結束的季／沒有 EPS 的季
+        q = A.fs_quarters(rows, NOW.date(), A.fs_pivot(fs_balance_rows()))
+        self.assertEqual([q[i]["q"] for i in sorted(q)], ["2024Q3", "2024Q4", "2025Q1", "2025Q2", "2025Q3", "2025Q4", "2026Q1", "2026Q2"])
+        last = q[max(q)]
+        self.assertEqual((last["date"], last["eps"], last["revenue"], last["netIncomeParent"], last["netIncome"], last["netIncomeSource"]),
+                         ("2026-06-30", 2.0, 1000, 200, 200, A.FS_NET_CHECKED))
+        self.assertEqual(A.fs_quarter_of("2026-06-30"), (2026, 2))
+        self.assertIsNone(A.fs_quarter_of("2026-06-29"))
+        self.assertEqual((A.fs_quarter_end((2025, 4)), A.fs_quarter_months((2026, 3)), A.fs_qname(A.fs_qof(A.fs_qindex((2026, 4)) + 1))),
+                         ("2025-12-31", ["2026-07", "2026-08", "2026-09"], "2027Q1"))
+
+    def test_quarter_table_and_trailing_four(self):
+        e = fs_entry()
+        self.assertEqual(len(e["quarters"]), A.FS_QUARTERS)
+        self.assertEqual([r["eps"] for r in e["quarters"]], [1.0, 2.0, 3.0, 2.0, 1.0, 2.0, 3.0, 2.0])
+        self.assertEqual(e["quarters"][-1], {"q": "2026Q2", "date": "2026-06-30", "eps": 2.0, "revenue": 1000, "netIncomeParent": 200, "marginPct": 20.0,
+                                             "netIncomeSource": A.FS_NET_CHECKED})
+        t = e["ttm"]
+        self.assertEqual((t["eps"], t["quarters"], t["through"]), (8.0, ["2025Q3", "2025Q4", "2026Q1", "2026Q2"], "2026-06-30"))
+
+    def test_roe_uses_the_average_of_opening_and_closing_equity(self):
+        """近四季淨利 800 ÷（期初 3000＋期末 5000）÷ 2＝20%。對照組：只除以期末權益（會變 16%）→ 這一條會紅。"""
+        t = fs_entry()["ttm"]
+        self.assertEqual((t["roePct"], t["equityFrom"], t["equityThrough"]), (20.0, "2025-06-30", "2026-06-30"))
+        q, _rev, bal = fs_parsed()
+        del bal["2025-06-30"]
+        short = A.fs_ttm(q, bal)
+        self.assertIsNone(short["roePct"])
+        self.assertEqual(short["roeReason"], "資料不足：缺 2025-06-30 或 2026-06-30 的權益（期初、期末）")
+        self.assertEqual(short["eps"], 8.0)                                                         # 近四季 EPS 不受影響
+
+    def test_missing_quarter_is_not_filled_in(self):
+        """對照組：缺一季照樣把剩下三季加起來 → 這一條會紅。"""
+        q, _rev, bal = fs_parsed(quarters=[x for x in FS_QUARTERS if x[0] != "2025-12-31"])
+        t = A.fs_ttm(q, bal)
+        self.assertIsNone(t["eps"])
+        self.assertIsNone(t["roePct"])
+        self.assertEqual(t["reason"], "資料不足：近 4 季缺 2025Q4")
+        self.assertEqual(A.fs_ttm({}, {})["reason"], "資料不足：來源沒有季報")
+
+
+class TestFundamentalsNetIncome(unittest.TestCase):
+    """Codex 第 1 輪 4992091947：綜合損益表裡 type 叫 EquityAttributableToOwnersOfParent 的那一項是「綜合損益總額歸屬於母公司業主」，不是淨利。
+    假資料裡它一律比淨利多 FS_OCI（50）；誰拿它算，淨利率、ROE、推算都會差一截。"""
+
+    def without(self, typ):
+        return [r for r in fs_statement_rows() if r["type"] != typ]
+
+    def test_comprehensive_income_is_never_used_as_profit(self):
+        """對照組：拿綜合損益總額當淨利（淨利率 25%、ROE 25%）→ 這一條會紅。"""
+        e = fs_entry()
+        last = e["quarters"][-1]
+        self.assertEqual((last["netIncomeParent"], last["marginPct"], last["netIncomeSource"]), (200, 20.0, A.FS_NET_CHECKED))     # 不是 250、25%
+        self.assertEqual([r["marginPct"] for r in e["quarters"]], [10.0, 20.0, 30.0, 20.0, 10.0, 20.0, 30.0, 20.0])
+        self.assertEqual(e["ttm"]["roePct"], 20.0)                                                                                # 不是 (800＋200) ÷ 4000＝25%
+        b = e["forecast"]["basis"]
+        self.assertEqual((b["marginLowPct"], b["marginMidPct"], b["marginHighPct"], b["impliedEps"], b["reportedEps"]), (10.0, 20.0, 30.0, 2.0, 2.0))
+        self.assertEqual((e["forecast"]["nextQuarter"]["epsLow"], e["forecast"]["nextQuarter"]["epsHigh"]), (1.3, 3.9))
+
+    def test_without_net_income_the_numbers_are_insufficient_not_borrowed(self):
+        """來源沒有本期淨利、也沒有直接給的那一列：就算綜合損益總額在，也寫資料不足。對照組：拿綜合損益總額頂替 → 這一條會紅。"""
+        e = fs_entry(bodies=fs_bodies(TaiwanStockFinancialStatements=fs_body(self.without("IncomeAfterTaxes"))))
+        why = "來源沒有歸屬母公司淨利，也沒有本期淨利"
+        last = e["quarters"][-1]
+        self.assertEqual((last["netIncomeParent"], last["marginPct"], last["netIncomeReason"]), (None, None, why))
+        self.assertNotIn("netIncomeSource", last)
+        self.assertEqual((e["ttm"]["eps"], e["ttm"]["roePct"]), (8.0, None))                                                      # EPS 是來源公布的，不受影響
+        self.assertEqual(e["ttm"]["roeReason"], "資料不足：近 4 季裡有一季沒有歸屬母公司淨利（2025Q3：%s）" % why)
+        self.assertEqual(e["forecast"], {"reason": "資料不足：近 4 季的營收或歸屬母公司淨利不齊，算不出淨利率（2025Q3：%s）" % why})
+        self.assertEqual(e["state"]["key"], "mid")                                                                                # 估值的三態只看本益比，不受影響
+        self.assertEqual(e["pendingForecasts"], {})                                                                               # 沒有推算，就沒有等公布的那一筆
+
+    def test_direct_parent_row_is_found_by_its_name_not_its_type(self):
+        """來源直接給「淨利（淨損）歸屬於母公司業主」時用它（非控制權益 30：本期淨利對不上 EPS）。type 跟綜合損益那一列同名也分得出來。
+        對照組：不看直接給的那一列、或把綜合損益那一列也當成它 → 這一條會紅。"""
+        for typ in ("EquityAttributableToOwnersOfParent", "NetIncomeParent"):
+            rows = fs_statement_rows(minority=30, direct=typ)
+            for order in (rows, list(reversed(rows))):
+                e = fs_entry(bodies=fs_bodies(TaiwanStockFinancialStatements=fs_body(order)))
+                last = e["quarters"][-1]
+                self.assertEqual((last["netIncomeParent"], last["marginPct"], last["netIncomeSource"]), (200, 20.0, A.FS_NET_DIRECT), typ)
+                self.assertEqual((e["ttm"]["roePct"], e["forecast"]["nextQuarter"]["epsMid"]), (20.0, 2.6), typ)
+        d = A.fs_direct_parent_net
+        self.assertEqual(d([fs_long("2026-06-30", "X", 200, name=FS_NAME_PARENT_NET), fs_long("2026-06-30", "X", 250, name=FS_NAME_COMPREHENSIVE)]), {"2026-06-30": 200})
+        self.assertEqual(d([fs_long("2026-06-30", "X", 200, name="淨利（損）歸屬於母公司業主")]), {"2026-06-30": 200})
+        self.assertEqual(d([fs_long("2026-06-30", "EquityAttributableToOwnersOfParent", 250, name=FS_NAME_COMPREHENSIVE)]), {})
+        self.assertEqual(d([fs_long("2026-06-30", "IncomeAfterTaxes", 230, name="本期淨利（淨損）"), fs_long("2026-06-30", "X", 5, name="淨利（淨損）歸屬於非控制權益")]), {})
+        self.assertEqual(d([fs_long("2026-06-30", "X", 200, name="假的")]), {})
+        self.assertEqual(d([fs_long("2026-06-30", "X", 250, name="本期淨利及其他綜合損益歸屬於母公司業主")]), {})        # 名稱裡有「綜合損益」就不是淨利
+
+    def test_two_different_direct_rows_on_one_day_are_not_trusted(self):
+        d = A.fs_direct_parent_net
+        two = [fs_long("2026-06-30", "A", 200, name=FS_NAME_PARENT_NET), fs_long("2026-06-30", "B", 190, name=FS_NAME_PARENT_NET),
+               fs_long("2026-03-31", "A", 300, name=FS_NAME_PARENT_NET), fs_long("2026-03-31", "B", 300, name=FS_NAME_PARENT_NET)]
+        self.assertEqual(d(two), {"2026-03-31": 300})
+
+    def test_consolidated_income_is_used_only_when_it_reproduces_the_reported_eps(self):
+        """來源只有本期淨利（含非控制權益）時：除以那一季的股數，跟公布的 EPS 差不超過 5% 才當歸屬母公司淨利。對照組：不核對就用 → 這一條會紅。"""
+        f = A.fs_parent_net
+        self.assertEqual(f({"IncomeAfterTaxes": 208}, None, 2.0, 1000), (208, A.FS_NET_CHECKED, None))                            # 差 4%
+        v, src, why = f({"IncomeAfterTaxes": 212}, None, 2.0, 1000)                                                               # 差 6%
+        self.assertEqual((v, src), (None, None))
+        self.assertEqual(why, "來源沒有歸屬母公司淨利；本期淨利（含非控制權益）÷ 股數是 2.12，跟公布的 EPS 2.00 差超過 5%，不拿它當歸屬母公司淨利")
+        self.assertEqual(f({"IncomeAfterTaxes": 212}, 200, 2.0, 1000), (200, A.FS_NET_DIRECT, None))                              # 有直接給的就用它、不必核對
+        self.assertEqual(f({"IncomeAfterTaxes": 200}, None, 2.0, None)[2], "來源沒有歸屬母公司淨利；那一季的資產負債表沒有股本，沒辦法用公布的 EPS 核對本期淨利")
+        self.assertIsNone(f({"IncomeAfterTaxes": 200}, None, 0, 1000)[0])                                                         # EPS 是 0：沒得核對
+        self.assertEqual(f({"IncomeAfterTaxes": -200}, None, -2.0, 1000), (-200, A.FS_NET_CHECKED, None))                         # 虧損的季一樣核對
+        self.assertEqual(f({"EquityAttributableToOwnersOfParent": 250}, None, 2.0, 1000)[2], "來源沒有歸屬母公司淨利，也沒有本期淨利")
+        e = fs_entry(bodies=fs_bodies(TaiwanStockFinancialStatements=fs_body(fs_statement_rows(minority=30))))                    # 非控制權益 30：每一季都對不上
+        last = e["quarters"][-1]
+        self.assertEqual((last["netIncomeParent"], last["marginPct"]), (None, None))
+        self.assertEqual(last["netIncomeReason"], "來源沒有歸屬母公司淨利；本期淨利（含非控制權益）÷ 股數是 2.30，跟公布的 EPS 2.00 差超過 5%，不拿它當歸屬母公司淨利")
+        self.assertIsNone(e["ttm"]["roePct"])
+        self.assertNotIn("nextQuarter", e["forecast"])
+        self.assertIn("2025Q3：來源沒有歸屬母公司淨利；本期淨利（含非控制權益）÷ 股數是 1.30，跟公布的 EPS 1.00 差超過 5%", e["forecast"]["reason"])
+
+    def test_equity_comes_from_the_balance_sheet_only(self):
+        """權益只從資產負債表拿；綜合損益表裡同名的那一列（綜合損益總額）不會被當成權益。"""
+        q, _rev, bal = fs_parsed()
+        self.assertEqual((bal["2026-06-30"][A.FS_EQUITY_PARENT], bal["2025-06-30"][A.FS_EQUITY_PARENT]), (5000, 3000))
+        t = fs_entry()["ttm"]                                                                       # 綜合損益表那一列是 250、350…，拿它當權益 ROE 會是好幾百 %
+        self.assertEqual((t["roePct"], t["equityFrom"], t["equityThrough"]), (20.0, "2025-06-30", "2026-06-30"))
+        self.assertEqual(A.fs_ttm(q, {})["roeReason"], "資料不足：缺 2025-06-30 或 2026-06-30 的權益（期初、期末）")
+
+    def test_block_carries_the_words_the_page_prints_for_each_kind(self):
+        """2026-12-22 裁決丙：畫面逐季標出用的是哪一種。字只有一份（FS_NET_LABELS），寫進 JSON 給前端照印。
+        對照組：兩種的字對調、或 JSON 沒帶這份標籤 → 這一條會紅。"""
+        blk = A.build_fundamentals(FS_ASSETS, FsFetcher(), False, None, [], NOW)
+        self.assertEqual(blk["netIncomeLabels"], {"direct": "來源直接給", "checked": "本期淨利，EPS 核對過"})
+        self.assertEqual(set(blk["netIncomeLabels"]), {A.FS_NET_DIRECT, A.FS_NET_CHECKED})
+        self.assertIsNot(blk["netIncomeLabels"], A.FS_NET_LABELS)                                  # 給出去的是副本
+        why = blk["method"]["netIncome"]
+        self.assertIn("「來源直接給」＝來源的綜合損益表直接有那一列", why)
+        self.assertIn("「本期淨利，EPS 核對過」＝來源沒有那一列，用的是本期淨利（含非控制權益）", why)
+        self.assertIn("跟公布的 EPS 差不超過 5%", why)
+        self.assertEqual(A.FS_SHARE_CHECK_PCT, 5.0)                                                 # 門檻沒有因為這一包而動
+
+    def test_roe_and_margins_say_which_kind_each_quarter_used(self):
+        """ROE 與推算的淨利率各帶一份清單：用到的那四季，各是哪一種。對照組：清單漏季、或一律寫成同一種 → 這一條會紅。"""
+        four = ["2025Q3", "2025Q4", "2026Q1", "2026Q2"]
+        e = fs_entry()                                                                              # 假資料沒有直接給的那一列：四季都是核對過的本期淨利
+        want = [{"q": q, "source": A.FS_NET_CHECKED} for q in four]
+        self.assertEqual(e["ttm"]["netIncomeSources"], want)
+        self.assertEqual(e["forecast"]["basis"]["netIncomeSources"], want)
+        self.assertEqual([m["q"] for m in e["forecast"]["basis"]["margins"]], four)                 # 跟淨利率那一份是同樣的四季、同樣的順序
+        d = fs_entry(bodies=fs_bodies(TaiwanStockFinancialStatements=fs_body(fs_statement_rows(minority=30, direct="NetIncomeParent"))))
+        self.assertEqual(d["ttm"]["netIncomeSources"], [{"q": q, "source": A.FS_NET_DIRECT} for q in four])
+        self.assertEqual(d["forecast"]["basis"]["netIncomeSources"], [{"q": q, "source": A.FS_NET_DIRECT} for q in four])
+        # 只有最新一季有直接給的那一列（196，跟本期淨利 200 不一樣）：那一季用它、標 direct，其他三季照舊
+        mixed = fs_statement_rows() + [fs_long("2026-06-30", "NetIncomeParent", 196, name=FS_NAME_PARENT_NET)]
+        m = fs_entry(bodies=fs_bodies(TaiwanStockFinancialStatements=fs_body(mixed)))
+        self.assertEqual([x["source"] for x in m["ttm"]["netIncomeSources"]], [A.FS_NET_CHECKED, A.FS_NET_CHECKED, A.FS_NET_CHECKED, A.FS_NET_DIRECT])
+        self.assertEqual(m["forecast"]["basis"]["netIncomeSources"], m["ttm"]["netIncomeSources"])
+        self.assertEqual([r.get("netIncomeSource") for r in m["quarters"][-4:]], [x["source"] for x in m["ttm"]["netIncomeSources"]])   # 跟季表每一季寫的一樣
+        self.assertEqual((m["quarters"][-1]["netIncomeParent"], m["quarters"][-1]["marginPct"]), (196, 19.6))
+        self.assertEqual(m["ttm"]["roePct"], 19.9)                # (100＋200＋300＋196) ÷ 4000；算法沒變：有直接給的就用它
+
+    def test_no_kind_list_when_the_number_itself_is_missing(self):
+        """ROE 或淨利率算不出來時不帶這份清單（原因已經寫在資料不足那一句）。對照組：算不出來也硬給一份 → 這一條會紅。"""
+        e = fs_entry(bodies=fs_bodies(TaiwanStockFinancialStatements=fs_body(self.without("IncomeAfterTaxes"))))
+        self.assertNotIn("netIncomeSources", e["ttm"])
+        self.assertEqual(list(e["forecast"]), ["reason"])
+        q, _rev, bal = fs_parsed()
+        del bal["2025-06-30"]                                                                       # 淨利都在、少的是期初權益
+        self.assertNotIn("netIncomeSources", A.fs_ttm(q, bal))
+        self.assertEqual(A.fs_net_sources([]), [])
+
+    def test_block_says_where_the_profit_number_comes_from(self):
+        blk = A.build_fundamentals(FS_ASSETS, FsFetcher(), False, None, [], NOW)
+        self.assertEqual(blk["notes"][-1], A.FS_NET_NOTE)
+        for piece in ("淨利（淨損）歸屬於母公司業主", "本期淨利（淨損）", "差不超過 5% 時才用", "綜合損益總額歸屬於母公司業主", "不拿來算任何獲利數字"):
+            self.assertIn(piece, A.FS_NET_NOTE)
+        self.assertIn("資產負債表的歸屬於母公司業主之權益", blk["method"]["ttm"])
+        self.assertEqual((A.FS_NET_INCOME, A.FS_EQUITY_PARENT), ("IncomeAfterTaxes", "EquityAttributableToOwnersOfParent"))
+
+
+class TestFundamentalsRevenue(unittest.TestCase):
+    def test_month_comes_from_revenue_year_and_month_not_from_date(self):
+        """來源的 date 欄是次月 1 日：2026-09-01 那一列是 8 月的營收。對照組：拿 date 欄當月份 → 這一條會紅。"""
+        rev, dropped = A.fs_monthly_revenue(fs_revenue_rows(), NOW.date())
+        self.assertEqual(max(rev), "2026-08")
+        self.assertEqual(rev["2026-08"], {"month": "2026-08", "revenue": 500, "sourceDate": "2026-09-01", "created": "2026-09-10"})
+        self.assertEqual(rev["2026-07"]["revenue"], 400)
+        self.assertEqual(dropped, 0)
+        self.assertNotIn("2026-09", rev)
+
+    def test_rows_without_a_month_are_dropped_not_guessed(self):
+        bad = [{"date": "2026-09-01", "stock_id": FS_CODE, "revenue": 700},                       # 沒有所屬月份：不拿 date 去猜
+               {"date": "2026-09-01", "stock_id": FS_CODE, "revenue": 0, "revenue_year": 2026, "revenue_month": 8},
+               {"date": "2026-09-01", "stock_id": FS_CODE, "revenue": 700, "revenue_year": 2026, "revenue_month": 13}]
+        rev, dropped = A.fs_monthly_revenue(bad, NOW.date())
+        self.assertEqual((rev, dropped), ({}, 3))
+
+    def test_unfinished_months_are_never_used(self):
+        """不偷看未來：今天所在的月份與之後的月份，就算來源給了也不收。對照組：拿掉這一條 → 推算會吃到 9000，這一條會紅。"""
+        extra = [{"date": "2026-10-01", "stock_id": FS_CODE, "revenue": 9000, "revenue_year": 2026, "revenue_month": 9},
+                 {"date": "2026-11-01", "stock_id": FS_CODE, "revenue": 9000, "revenue_year": 2026, "revenue_month": 10}]
+        rev, dropped = A.fs_monthly_revenue(fs_revenue_rows(extra=extra), NOW.date())
+        self.assertEqual((max(rev), dropped), ("2026-08", 2))
+        e = fs_entry(bodies=fs_bodies(TaiwanStockMonthRevenue=fs_body(fs_revenue_rows(extra=extra))))
+        self.assertEqual(e["forecast"]["nextQuarter"]["months"][2], {"month": "2026-09", "revenue": 400, "kind": "代入"})
+        self.assertEqual(e["revenue"]["droppedRows"], 2)
+        self.assertEqual(e["revenue"]["through"], "2026-08")
+
+    def test_thirteen_months_with_year_on_year(self):
+        """對照組：年增率拿前一個月比（不是去年同月）→ 這一條會紅。"""
+        r = fs_entry()["revenue"]
+        self.assertEqual(len(r["months"]), A.FS_REVENUE_MONTHS)
+        self.assertEqual((r["months"][0]["month"], r["months"][-1]["month"], r["through"], r["label"]), ("2025-08", "2026-08", "2026-08", "單一來源"))
+        self.assertEqual(r["months"][-1], {"month": "2026-08", "revenue": 500, "yoyPct": 66.67, "created": "2026-09-10"})
+        self.assertEqual(r["months"][-2]["yoyPct"], 33.33)
+        short, _d = A.fs_monthly_revenue(fs_revenue_rows(first="2026-01"), NOW.date())
+        t = A.fs_revenue_table(short)
+        self.assertEqual(len(t["months"]), 8)
+        self.assertIsNone(t["months"][-1]["yoyPct"])
+        self.assertEqual(t["months"][-1]["yoyReason"], "資料不足：沒有去年同月（2025-08）的營收")
+        self.assertEqual(A.fs_revenue_table({}), {"months": [], "reason": "資料不足：來源這段期間沒有月營收"})
+
+
+class TestFundamentalsForecast(unittest.TestCase):
+    def test_two_months_published(self):
+        """9/24：7、8 月已公布（400、500），9 月用 6～8 月的平均 400 代入 → 季營收 1300；淨利率 10／20／30%、股數 100 → EPS 1.3／2.6／3.9。
+        對照組：淨利率取錯季數、或代入用錯月數 → 這一條會紅。"""
+        f = fs_entry()["forecast"]
+        nq = f["nextQuarter"]
+        self.assertEqual((f["label"], f["madeOn"]), ("推算", "2026-09-24"))
+        self.assertEqual(nq["months"], [{"month": "2026-07", "revenue": 400, "kind": "已公布"}, {"month": "2026-08", "revenue": 500, "kind": "已公布"},
+                                        {"month": "2026-09", "revenue": 400, "kind": "代入"}])
+        self.assertEqual((nq["q"], nq["monthsActual"], nq["revenue"], nq["epsLow"], nq["epsMid"], nq["epsHigh"]), ("2026Q3", 2, 1300, 1.3, 2.6, 3.9))
+        b = f["basis"]
+        self.assertEqual((b["statementsThrough"], b["revenueThrough"], b["fillMonths"], b["fillRevenue"]), ("2026Q2", "2026-08", ["2026-06", "2026-07", "2026-08"], 400))
+        self.assertEqual(b["margins"], [{"q": "2025Q3", "pct": 10.0}, {"q": "2025Q4", "pct": 20.0}, {"q": "2026Q1", "pct": 30.0}, {"q": "2026Q2", "pct": 20.0}])
+        self.assertEqual((b["marginLowPct"], b["marginMidPct"], b["marginHighPct"]), (10.0, 20.0, 30.0))
+        self.assertEqual((b["shareCount"], b["shareDate"], b["parValue"], b["impliedEps"], b["reportedEps"]), (100, "2026-06-30", 10.0, 2.0, 2.0))
+
+    def test_one_month_published(self):
+        """8/20：只有 7 月已公布；8、9 月各用 5～7 月的平均（300＋300＋400）÷ 3 代入。"""
+        q, rev, bal = fs_parsed(now=fs_at("2026-08-20"))
+        nq = A.fs_forecast(q, rev, bal, "2026-08-20")["nextQuarter"]
+        self.assertEqual([(m["revenue"], m["kind"]) for m in nq["months"]], [(400, "已公布"), (333, "代入"), (333, "代入")])
+        self.assertEqual((nq["monthsActual"], nq["revenue"], nq["epsLow"], nq["epsMid"], nq["epsHigh"]), (1, 1066, 1.07, 2.13, 3.2))
+
+    def test_no_month_published(self):
+        """7/20：下一季一個月都還沒公布，三個月都用 4～6 月的平均 300 代入。"""
+        q, rev, bal = fs_parsed(now=fs_at("2026-07-20"))
+        f = A.fs_forecast(q, rev, bal, "2026-07-20")
+        nq = f["nextQuarter"]
+        self.assertEqual((f["basis"]["fillMonths"], nq["monthsActual"], nq["revenue"]), (["2026-04", "2026-05", "2026-06"], 0, 900))
+        self.assertEqual((nq["epsLow"], nq["epsMid"], nq["epsHigh"]), (0.9, 1.8, 2.7))
+        self.assertTrue(all(m["kind"] == "代入" for m in nq["months"]))
+
+    def test_all_three_months_published(self):
+        """10/20：季報還沒出、三個月的營收都公布了 → 整季都是實際營收。"""
+        q, rev, bal = fs_parsed(now=fs_at("2026-10-20"), revenue=fs_revenue_rows(last="2026-09", months={"2026-07": 400, "2026-08": 500, "2026-09": 600}))
+        nq = A.fs_forecast(q, rev, bal, "2026-10-20")["nextQuarter"]
+        self.assertEqual((nq["monthsActual"], nq["revenue"], nq["epsLow"], nq["epsMid"], nq["epsHigh"]), (3, 1500, 1.5, 3.0, 4.5))
+
+    def test_full_year_adds_published_quarters_and_forecast_quarters(self):
+        """全年＝已公布的 Q1、Q2（3＋2）＋推算的 Q3（1.3／2.6／3.9）與 Q4（三個月都代入 400：1.2／2.4／3.6）。
+        對照組：全年只加已公布的季、或漏掉一季 → 這一條會紅。"""
+        fy = fs_entry()["forecast"]["fullYear"]
+        self.assertEqual((fy["year"], fy["actual"]), (2026, [{"q": "2026Q1", "eps": 3.0}, {"q": "2026Q2", "eps": 2.0}]))
+        self.assertEqual(fy["forecast"], [{"q": "2026Q3", "monthsActual": 2, "epsLow": 1.3, "epsMid": 2.6, "epsHigh": 3.9},
+                                          {"q": "2026Q4", "monthsActual": 0, "epsLow": 1.2, "epsMid": 2.4, "epsHigh": 3.6}])
+        self.assertEqual((fy["monthsActual"], fy["epsLow"], fy["epsMid"], fy["epsHigh"]), (8, 7.5, 10.0, 12.5))
+
+    def test_first_quarter_of_a_new_year_forecasts_all_four_quarters(self):
+        """最新一季是 Q4 時，下一季是隔年 Q1：全年四季都是推算。"""
+        quarters = FS_QUARTERS[2:] + [("2026-09-30", 100), ("2026-12-31", 200)]
+        q, rev, bal = fs_parsed(now=fs_at("2027-02-20"), quarters=quarters, revenue=fs_revenue_rows(last="2027-01", months={}))
+        f = A.fs_forecast(q, rev, bal, "2027-02-20")
+        self.assertEqual((f["nextQuarter"]["q"], f["nextQuarter"]["monthsActual"]), ("2027Q1", 1))
+        fy = f["fullYear"]
+        self.assertEqual((fy["year"], fy["actual"], [x["q"] for x in fy["forecast"]], fy["monthsActual"]), (2027, [], ["2027Q1", "2027Q2", "2027Q3", "2027Q4"], 1))
+        self.assertEqual((fy["epsLow"], fy["epsMid"], fy["epsHigh"]), (3.6, 7.2, 10.8))                # 每季 900 × 10／20／30% ÷ 100
+
+    def test_gap_in_the_year_means_no_full_year(self):
+        q, rev, bal = fs_parsed()
+        q.pop(A.fs_qindex((2026, 1)))
+        f = A.fs_forecast(q, rev, bal, "2026-09-24")
+        self.assertIn("reason", f)                                                                  # 近四季不齊，淨利率也算不出來
+        self.assertEqual(f["reason"], "資料不足：近 4 季的營收或歸屬母公司淨利不齊，算不出淨利率")
+
+    def test_share_count_that_does_not_reproduce_the_reported_eps_stops_the_forecast(self):
+        """股本 2000（股數 200）回算最新一季 EPS＝1.00，公布的是 2.00 → 不推算。對照組：拿掉這個檢查 → 這一條會紅。
+        （來源直接給歸屬母公司淨利的情況才走得到這一關；來源只有本期淨利時，同樣的不合在更前面就被擋下，見 TestFundamentalsNetIncome。）"""
+        q, rev, bal = fs_parsed(capital=2000, direct="NetIncomeParent")
+        f = A.fs_forecast(q, rev, bal, "2026-09-24")
+        self.assertEqual(f, {"reason": "資料不足：股本 ÷ 10 算出的股數對不上公布的 EPS（2026Q2 回算 1.00、公布 2.00，差超過 5%），不推算"})
+        q0, rev0, bal0 = fs_parsed(capital=2000)                                                    # 來源只有本期淨利：每一季都對不上公布的 EPS
+        self.assertEqual(A.fs_forecast(q0, rev0, bal0, "2026-09-24"), {"reason": (
+            "資料不足：近 4 季的營收或歸屬母公司淨利不齊，算不出淨利率（2025Q3：來源沒有歸屬母公司淨利；"
+            "本期淨利（含非控制權益）÷ 股數是 0.50，跟公布的 EPS 1.00 差超過 5%，不拿它當歸屬母公司淨利）")})
+        ok, rev2, bal2 = fs_parsed(capital=1040)                                                    # 差 3.8%：在 5% 以內，照算
+        self.assertIn("nextQuarter", A.fs_forecast(ok, rev2, bal2, "2026-09-24"))
+        q3, rev3, bal3 = fs_parsed()
+        del bal3["2026-06-30"]
+        self.assertEqual(A.fs_forecast(q3, rev3, bal3, "2026-09-24"), {"reason": "資料不足：2026-06-30 的資產負債表沒有股本，算不出股數"})
+        self.assertEqual(A.fs_forecast({}, {}, {}, "2026-09-24"), {"reason": "資料不足：來源沒有季報"})
+        q4, _r, bal4 = fs_parsed()
+        few, _d = A.fs_monthly_revenue(fs_revenue_rows(first="2026-07"), NOW.date())
+        self.assertEqual(A.fs_forecast(q4, few, bal4, "2026-09-24"), {"reason": "資料不足：已公布的月營收不到 3 個月"})
+
+    def test_forecast_always_carries_its_label(self):
+        """對照組：把「推算」的標示拿掉 → 這一條會紅。"""
+        e = fs_entry()
+        self.assertEqual(A.LABEL_FORECAST, "推算")
+        self.assertEqual(e["forecast"]["label"], "推算")
+        blk = A.build_fundamentals(FS_ASSETS, FsFetcher(), False, None, [], NOW)
+        self.assertEqual(blk["forecastLabel"], "推算")
+        self.assertIn("標「推算」的數字是照上面的規則算出來的", blk["notes"][1])
+        self.assertIn("一律標「推算」", A.FS_NOTE)
+
+
+class TestFundamentalsLog(unittest.TestCase):
+    def test_pending_forecast_is_logged_once_the_quarter_is_published(self):
+        """9/24 推算 2026Q3 是 1.3～3.9；11/20 那一季的季報出來（EPS 1.0）→ 記一筆「公布前最後一次推算 vs 實際」。"""
+        first = fs_entry()
+        self.assertEqual(first["forecastLog"], [])
+        self.assertEqual(first["pendingForecasts"], {"2026Q3": {"madeOn": "2026-09-24", "monthsActual": 2, "epsLow": 1.3, "epsMid": 2.6, "epsHigh": 3.9}})
+        later = fs_bodies(TaiwanStockFinancialStatements=fs_body(fs_statement_rows(FS_QUARTERS + [("2026-09-30", 100)])),
+                          TaiwanStockBalanceSheet=fs_body(fs_balance_rows(FS_QUARTERS + [("2026-09-30", 100)])),
+                          TaiwanStockMonthRevenue=fs_body(fs_revenue_rows(last="2026-10")))
+        second = fs_entry(now=fs_at("2026-11-20"), bodies=later, prev=first)
+        self.assertEqual(second["forecastLog"], [{"q": "2026Q3", "label": "推算", "madeOn": "2026-09-24", "monthsActual": 2,
+                                                  "epsLow": 1.3, "epsMid": 2.6, "epsHigh": 3.9, "actualEps": 1.0, "actualDate": "2026-09-30",
+                                                  "inRange": False, "loggedOn": "2026-11-20"}])
+        self.assertEqual(sorted(second["pendingForecasts"]), ["2026Q4"])                             # 換成下一季的推算在等
+
+    def test_log_is_append_only(self):
+        """對照組：重寫舊的那幾筆、或同一季記兩次 → 這一條會紅。"""
+        old = [{"q": "2025Q4", "label": "推算", "madeOn": "2026-01-05", "monthsActual": 3, "epsLow": 1.0, "epsMid": 2.0, "epsHigh": 3.0,
+                "actualEps": 2.0, "actualDate": "2025-12-31", "inRange": True, "loggedOn": "2026-03-01", "note": "舊紀錄多一個欄位也原樣留著"}]
+        prev = {"status": "ok", "forecastLog": json.loads(json.dumps(old)),
+                "pendingForecasts": {"2026Q2": {"madeOn": "2026-07-30", "monthsActual": 3, "epsLow": 1.5, "epsMid": 2.5, "epsHigh": 3.5},
+                                     "2025Q4": {"madeOn": "2026-02-01", "monthsActual": 3, "epsLow": 9.0, "epsMid": 9.0, "epsHigh": 9.0}}}
+        e = fs_entry(prev=prev)
+        self.assertEqual(e["forecastLog"][0], old[0])                                               # 舊的那一筆一個字都沒動
+        self.assertEqual(len(e["forecastLog"]), 2)                                                  # 2025Q4 已經記過，不記第二次
+        new = e["forecastLog"][1]
+        self.assertEqual((new["q"], new["actualEps"], new["inRange"], new["madeOn"], new["loggedOn"]), ("2026Q2", 2.0, True, "2026-07-30", "2026-09-24"))
+        again = fs_entry(prev=e)
+        self.assertEqual(again["forecastLog"], e["forecastLog"])                                    # 再跑一輪：不多、不少、不變
+        self.assertEqual(again["pendingForecasts"], e["pendingForecasts"])
+
+    def test_pending_keeps_the_last_forecast_before_publication(self):
+        """同一季還沒公布時，等著的那一筆換成最新的推算（公布時記下的就是「公布前最後一次」）。"""
+        q, rev, bal = fs_parsed(now=fs_at("2026-08-20"))
+        early = A.fs_forecast(q, rev, bal, "2026-08-20")
+        pending, log = A.fs_update_log(None, q, early, "2026-08-20")
+        self.assertEqual((pending["2026Q3"]["epsMid"], pending["2026Q3"]["monthsActual"], log), (2.13, 1, []))
+        e = fs_entry(prev={"pendingForecasts": pending, "forecastLog": log})
+        self.assertEqual(e["pendingForecasts"]["2026Q3"], {"madeOn": "2026-09-24", "monthsActual": 2, "epsLow": 1.3, "epsMid": 2.6, "epsHigh": 3.9})
+
+    def test_broken_pending_rows_are_not_logged(self):
+        q, _rev, _bal = fs_parsed()
+        pending, log = A.fs_update_log({"pendingForecasts": {"2026Q2": {"madeOn": "x"}, "2026Q1": "不是物件"}, "forecastLog": ["不是物件"]}, q, None, "2026-09-24")
+        self.assertEqual((pending, log), ({}, []))
+
+
+class TestFundamentalsBlock(unittest.TestCase):
+    def setUp(self):
+        self.w = World(patch=False)
+
+    def tearDown(self):
+        self.w.close()
+
+    def build(self, f, offline=False, now=NOW):
+        problems = []
+        return A.build_fundamentals(FS_ASSETS, f, offline, self.w.paths, problems, now), problems
+
+    def test_every_asset_gets_one_of_the_four_statuses(self):
+        """美股個股＝未接來源（資料不足那一類），不是不適用；ETF、黃金、匯率、指數＝不適用；國際換算估算不自成一筆。
+        對照組：美股個股寫成不適用 → 這一條會紅。"""
+        f = FsFetcher()
+        blk, problems = self.build(f)
+        self.assertEqual(problems, [])
+        self.assertEqual(sorted(blk["assets"]), ["fakeus", "fx_usd", "gold_twd", "tw0001", "tw9999", "twii"])
+        self.assertEqual(blk["assets"]["fakeus"], {"status": "noSource", "reason": "未接來源（這一版只有台股財報）"})
+        for aid in ("tw0001", "gold_twd", "fx_usd", "twii"):
+            self.assertEqual(blk["assets"][aid], {"status": "notApplicable", "reason": "這一類標的沒有財報（本益比、EPS 這些數字只有個股才有）"})
+        self.assertEqual(blk["assets"]["tw9999"]["status"], "ok")
+        self.assertEqual(blk["assets"]["tw9999"]["state"], {"key": "mid", "pct": 50.0, "window": "10y"})
+        self.assertEqual(blk["thresholds"], {"window": "10y", "windowYears": 10, "lowPct": 20.0, "highPct": 80.0})
+        self.assertEqual((blk["label"], blk["forecastLabel"]), ("單一來源", "推算"))
+        self.assertEqual((A.fs_stock_code(FS_ASSETS[0]), A.fs_stock_code(FS_ASSETS[1]), A.fs_stock_code(FS_ASSETS[2])), (FS_CODE, "", None))
+
+    def test_four_requests_all_to_finmind_for_the_one_stock(self):
+        f = FsFetcher()
+        self.build(f)
+        self.assertEqual(f.count, 4)
+        self.assertEqual([re.search(r"dataset=([A-Za-z]+)", u).group(1) for u in f.urls], [d for _k, d in A.FS_DATASETS])
+        for u in f.urls:
+            self.assertTrue(u.startswith("https://api.finmindtrade.com/api/v4/data?dataset="), u)
+            self.assertIn("&data_id=9999&start_date=", u)
+        self.assertIn("start_date=2016-08-24", f.urls[0])                                           # 10 年多一個月
+        self.assertEqual(sorted(A.FS_FETCH_DAYS), sorted(k for k, _d in A.FS_DATASETS))
+
+    def test_failed_source_is_unavailable_not_insufficient_and_keeps_no_old_numbers(self):
+        """任何一個資料集抓不到：那個標的這一輪是「暫時讀不到」，記進錯誤；不換來源、不沿用上一輪的數字，只把推算對帳的紀錄原樣帶著。
+        對照組：抓不到寫成資料不足、或悄悄沿用上一輪 → 這一條會紅。"""
+        good, _p = self.build(FsFetcher())
+        prev = good["assets"]["tw9999"]
+        prev["forecastLog"] = [{"q": "2025Q4", "epsLow": 1.0, "epsMid": 2.0, "epsHigh": 3.0, "actualEps": 2.0}]
+        self.w.write("analysis/risk.json", {"fundamentals": good})
+        for ds in [d for _k, d in A.FS_DATASETS]:
+            blk, problems = self.build(FsFetcher(fail=[ds]))
+            e = blk["assets"]["tw9999"]
+            self.assertEqual(sorted(e), ["forecastLog", "pendingForecasts", "reason", "status", "symbol"], ds)
+            self.assertEqual((e["status"], e["reason"]), ("unavailable", "這一輪抓不到財報（假的失敗 HTTP 500）；不換來源、不沿用舊數字"))
+            self.assertEqual(e["forecastLog"], prev["forecastLog"])
+            self.assertEqual(e["pendingForecasts"], prev["pendingForecasts"])
+            self.assertEqual(problems, ["財報 tw9999：這一輪抓不到（假的失敗 HTTP 500）"])
+            self.assertEqual(blk["assets"]["fakeus"]["status"], "noSource")                         # 別的標的不受影響
+
+    def test_finmind_error_inside_http_200_is_a_failure(self):
+        """FinMind 超過用量時 HTTP 照樣回 200，錯誤只寫在 msg 裡：一樣是暫時讀不到。"""
+        over = fs_bodies(TaiwanStockPER={"msg": "Requests reach the upper limit.", "status": 402})
+        blk, problems = self.build(FsFetcher(over))
+        self.assertEqual(blk["assets"]["tw9999"]["status"], "unavailable")
+        self.assertIn("FinMind 回報失敗", problems[0])
+        with self.assertRaises(fd.FetchError):
+            A.fs_rows({"msg": "success", "status": 200, "data": "不是陣列"}, FS_CODE)
+        with self.assertRaises(fd.FetchError):
+            A.fs_rows(["不是物件"], FS_CODE)
+        self.assertEqual(A.fs_rows(fs_body([fs_long("2026-06-30", "EPS", 1, code="1111"), "雜訊"]), FS_CODE), [])   # 別的代號的列不收
+
+    def test_host_outside_the_allowlist_is_never_contacted(self):
+        saved = fd.FINMIND_URL
+        fd.FINMIND_URL = "https://rate.bot.com.tw/fake"
+        try:
+            f = FsFetcher()
+            blk, problems = self.build(f)
+        finally:
+            fd.FINMIND_URL = saved
+        self.assertEqual(f.count, 0)
+        self.assertEqual(blk["assets"]["tw9999"]["status"], "unavailable")
+        self.assertIn("台銀", problems[0])
+
+    def test_offline_makes_no_request_and_reuses_the_last_good_entry(self):
+        """對照組：離線也去抓 → 這一條會紅。"""
+        f = FsFetcher()
+        blk, problems = self.build(f, offline=True)
+        self.assertEqual((f.count, problems), (0, []))
+        self.assertEqual(blk["assets"]["tw9999"], {"status": "unavailable", "symbol": FS_CODE, "reason": "offline：沒有連網，這一輪沒有抓財報",
+                                                   "pendingForecasts": {}, "forecastLog": []})
+        good, _p = self.build(FsFetcher())
+        self.w.write("analysis/risk.json", {"fundamentals": good})
+        again, problems = self.build(f, offline=True)
+        self.assertEqual((f.count, problems), (0, []))
+        self.assertEqual(again["assets"]["tw9999"], good["assets"]["tw9999"])
+        none, _p = A.build_fundamentals(FS_ASSETS, None, False, self.w.paths, [], NOW), None
+        self.assertEqual(none["assets"]["tw9999"], good["assets"]["tw9999"])                        # 沒有連線物件也一樣不抓
+
+    def test_unreadable_previous_file_is_reported(self):
+        """上一輪的 risk.json 在、卻讀不懂：第三種狀態，記成錯誤；沒有這個檔、或檔裡還沒有這一塊不算錯。"""
+        self.assertEqual(A.fs_load_previous(self.w.paths), ({}, None))
+        self.w.write("analysis/risk.json", {"assets": {}})
+        self.assertEqual(A.fs_load_previous(self.w.paths), ({}, None))
+        self.w.write("analysis/risk.json", {"fundamentals": {"assets": "不是物件"}})
+        self.assertEqual(A.fs_load_previous(self.w.paths), ({}, "格式不對（fundamentals 沒有 assets）"))
+        with io.open(os.path.join(self.w.data, "analysis", "risk.json"), "w", encoding="utf-8") as fh:
+            fh.write("{ 壞掉")
+        blk, problems = self.build(FsFetcher())
+        self.assertEqual(problems, ["財報：上一輪的 risk.json 讀不懂（JSONDecodeError），推算對帳的舊紀錄接不上，這一輪從空的記起"])
+        self.assertEqual(blk["assets"]["tw9999"]["status"], "ok")
+
+    def test_output_has_no_forbidden_keys_or_words(self):
+        """公開輸出：沒有會裝個人資料的鍵名、沒有擋字串、沒有隱私樣式。"""
+        from test_analysis_guards import json_key_hits, judgement_hits, privacy_hits
+        blk, _p = self.build(FsFetcher())
+        bad, _p2 = self.build(FsFetcher(fail=["TaiwanStockPER"]))
+        for obj in (blk, bad, A.fs_forecast({}, {}, {}, "2026-09-24")):
+            text = json.dumps(obj, ensure_ascii=False)
+            self.assertEqual(json_key_hits(obj), [])
+            self.assertEqual(judgement_hits(text), [])
+            self.assertEqual(privacy_hits(text), [])
+        self.assertEqual(judgement_hits(A.FS_NOTE), [])
+
+
+class TestFundamentalsRun(unittest.TestCase):
+    """接進 run()：財報住在 risk.json（不多任何新檔）；只在正式那一輪抓；讀上一輪的紀錄要在覆寫之前。"""
+
+    def setUp(self):
+        self.w = World()
+        fill_world(self.w)
+        self.assets = json.loads(json.dumps(ASSETS))
+        self.assets["assets"].append({"id": "tw9999", "name": "假個股", "group": "台股", "assetClass": "stock", "owner": "cloud",
+                                      "type": "twse_stock", "symbol": FS_CODE, "currency": "TWD"})
+        self.w.write("assets.json", self.assets)
+
+    def tearDown(self):
+        self.w.close()
+
+    def test_offline_run_writes_the_block_into_risk_json_and_no_new_file(self):
+        before = sorted(os.listdir(self.w.paths["analysis"]))
+        with redirect_stdout(io.StringIO()):
+            status, code = A.run("review", offline=True, now=NOW)
+        risk = self.w.read("analysis/risk.json")
+        self.assertEqual((code, status["requests"]), (0, 0))
+        self.assertEqual(sorted(risk["fundamentals"]["assets"]), sorted(a["id"] for a in self.assets["assets"]))
+        self.assertEqual(risk["fundamentals"]["assets"]["tw9999"]["status"], "unavailable")
+        self.assertEqual(risk["fundamentals"]["assets"]["gspc"]["status"], "notApplicable")
+        self.assertEqual(risk["method"]["fundamentals"], A.FS_NOTE)
+        self.assertEqual(sorted(set(os.listdir(self.w.paths["analysis"])) - set(before)), ["cost.json", "decompose.json", "fx.json", "risk.json", "status.json"])
+        self.assertNotIn("data/analysis/fundamentals.json", status["produced"])
+        import publish
+        for p in status["produced"]:
+            self.assertIn(p, publish.ANALYSIS_PATHS)                                                # 寫出來的每個分析檔，雲端都會提交
+
+    def test_previous_log_survives_the_rewrite_of_risk_json(self):
+        """run() 每一輪整個重寫 risk.json：上一輪的推算對帳要先讀出來再寫回去。對照組：先寫檔才讀 → 紀錄會不見，這一條會紅。"""
+        good = A.build_fundamentals(self.assets["assets"], FsFetcher(), False, self.w.paths, [], NOW)
+        good["assets"]["tw9999"]["forecastLog"] = [{"q": "2025Q4", "epsLow": 1.0, "epsMid": 2.0, "epsHigh": 3.0, "actualEps": 2.0}]
+        self.w.write("analysis/risk.json", {"fundamentals": good})
+        with redirect_stdout(io.StringIO()):
+            A.run("review", offline=True, now=NOW)
+        e = self.w.read("analysis/risk.json")["fundamentals"]["assets"]["tw9999"]
+        self.assertEqual(e["forecastLog"], good["assets"]["tw9999"]["forecastLog"])
+        self.assertEqual(e["forecast"]["nextQuarter"]["epsMid"], 2.6)
+
+    def test_failed_fetch_reaches_risk_problems_and_status_errors(self):
+        orig = A.build_fundamentals
+
+        def live(assets, f, offline, paths, problems, now):
+            return orig(assets, FsFetcher(fail=["TaiwanStockBalanceSheet"]), False, paths, problems, now)
+        A.build_fundamentals = live
+        try:
+            with redirect_stdout(io.StringIO()):
+                status, code = A.run("review", offline=True, now=NOW)
+        finally:
+            A.build_fundamentals = orig
+        risk = self.w.read("analysis/risk.json")
+        self.assertEqual(code, 2)
+        self.assertIn("財報 tw9999：這一輪抓不到（假的失敗 HTTP 500）", risk["problems"])
+        self.assertIn("財報 tw9999：這一輪抓不到（假的失敗 HTTP 500）", status["errors"])
+        self.assertEqual(risk["fundamentals"]["assets"]["tw9999"]["status"], "unavailable")
+        self.assertIn("gspc", risk["assets"])                                                       # 風險照樣產出
+
+    def test_dry_run_lists_the_requests_and_sends_none(self):
+        with redirect_stdout(io.StringIO()) as out:
+            status, code = A.run("review", dry_run=True, now=NOW)
+        self.assertEqual((code, status["requests"]), (0, 0))
+        self.assertIn("[tw9999] 財報：會抓 FinMind 的 TaiwanStockPER、TaiwanStockFinancialStatements、TaiwanStockMonthRevenue、TaiwanStockBalanceSheet", out.getvalue())
+        self.assertNotIn("[gspc] 財報", out.getvalue())
+        self.assertFalse(os.path.exists(os.path.join(self.w.paths["analysis"], "risk.json")))
+
+    def test_only_the_review_slot_ever_runs_it(self):
+        """輕量更新不碰分析：別的時段連程式都不往下跑。對照組：別的時段也照跑 → 這一條會紅。
+        run 先換成假的：就算擋時段的那一行被改壞，這一條也只會紅，不會真的去連網、寫資料檔。"""
+        called = []
+        orig = A.run
+        A.run = lambda *a, **k: (called.append(a[0] if a else k.get("slot")), ({"produced": [], "errors": [], "requests": 0}, 0))[1]
+        try:
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(A.main(["--slot", "midday"]), 2)
+                self.assertEqual(A.main(["--slot", "light"]), 2)
+                self.assertEqual(called, [])
+                self.assertEqual(A.main(["--slot", "review"]), 0)
+        finally:
+            A.run = orig
+        self.assertEqual(called, ["review"])
+
+
+class TestFundamentalsDocsMatchConstants(unittest.TestCase):
+    """docs/ANALYSIS.md 5.14、第 6 節的表格與名詞解釋寫的數字，跟 analyze.py 的常數相等（同一個門檻只有一份）。對照組：文件寫錯一個數字 → 紅。"""
+
+    def read(self, rel):
+        with io.open(os.path.join(ROOT, rel), encoding="utf-8") as fh:
+            return fh.read()
+
+    def section(self):
+        doc = self.read("docs/ANALYSIS.md")
+        return doc[doc.index("### 5.14 財報事實與 EPS 推算"):doc.index("## 6. 呈現原則")]
+
+    def test_state_thresholds(self):
+        sec, doc = self.section(), self.read("docs/ANALYSIS.md")
+        years = dict(A.FS_WINDOW_YEARS)[A.FS_STATE_WINDOW]
+        lo, hi = A.FS_PER_LOW_PCT, A.FS_PER_HIGH_PCT
+        self.assertIn("只看本益比的近 %d 年百分位，低於 %g%%＝**本益比偏低**、高於 %g%%＝**本益比偏高**、其餘（含剛好 %g%%、%g%%）＝**中間**" % (years, lo, hi, lo, hi), sec)
+        self.assertIn("各自列現值與%s的百分位" % "、".join("近 %d 年" % y for _, y in A.FS_WINDOW_YEARS), sec)
+        row = [l for l in doc.split("\n") if l.strip().startswith("| 估值 | 本益比偏低／中間／本益比偏高 |")]
+        self.assertEqual(len(row), 1)
+        self.assertIn("本益比在自己近 %d 年的百分位低於 %g%%／%g%%～%g%%／高於 %g%%" % (years, lo, lo, hi, hi), row[0])
+        self.assertIn("涵蓋不到九成", sec)
+        self.assertEqual(A.MIN_COVERAGE, 0.9)
+
+    def test_statement_revenue_and_forecast_numbers(self):
+        sec = self.section()
+        self.assertIn("最近 %d 季的單季 EPS" % A.FS_QUARTERS, sec)
+        self.assertIn("近四季 EPS＝最近 %d 季單季 EPS 相加" % A.FS_TTM_QUARTERS, sec)
+        self.assertIn("最近 %d 個月的營收與年增率" % A.FS_REVENUE_MONTHS, sec)
+        self.assertIn("已公布的最近 %d 個月平均" % A.FS_FILL_MONTHS, sec)
+        self.assertIn("淨利率取最近 %d 季的最低／平均／最高" % A.FS_MARGIN_QUARTERS, sec)
+        self.assertIn("區間只反映過去 %d 季淨利率的高低" % A.FS_MARGIN_QUARTERS, sec)
+        self.assertIn("股本 ÷ 面額 %g 元" % A.FS_PAR_VALUE, sec)
+        self.assertIn("差超過 %g%% 就不推算" % A.FS_SHARE_CHECK_PCT, sec)
+        self.assertIn("每個個股每輪 %d 個請求" % len(A.FS_DATASETS), sec)
+        for _, dataset in A.FS_DATASETS:
+            self.assertIn("`%s`" % dataset, sec)
+        self.assertIn("一律標「%s」" % A.LABEL_FORECAST, sec)
+        self.assertIn(A.FS_NO_SOURCE, sec)
+
+    def test_net_income_rule(self):
+        """Codex 第 1 輪 4992091947：文件寫的欄位與核對的門檻，跟程式一樣。"""
+        sec = self.section()
+        self.assertIn("沒有的話用 `%s`（本期淨利，含非控制權益）" % A.FS_NET_INCOME, sec)
+        self.assertIn("跟公布的 EPS 差不超過 %g%% 時才用" % A.FS_SHARE_CHECK_PCT, sec)
+        self.assertIn("綜合損益表裡 type 叫 `%s` 的那一項是「綜合損益總額歸屬於母公司業主」" % A.FS_EQUITY_PARENT, sec)
+        self.assertIn("權益只從資產負債表拿", sec)
+
+    def test_net_income_kind_words_live_in_one_place(self):
+        """2026-12-22 裁決丙：文件寫的那兩種字跟 FS_NET_LABELS 一樣；前端三個檔都不另寫一份，只照 JSON 的 netIncomeLabels 印。"""
+        sec = self.section()
+        self.assertIn("寫「%s」或「%s」" % (A.FS_NET_LABELS[A.FS_NET_DIRECT], A.FS_NET_LABELS[A.FS_NET_CHECKED]), sec)
+        for field in ("`FS_NET_LABELS`", "`fundamentals.netIncomeLabels`", "`ttm.netIncomeSources`", "`forecast.basis.netIncomeSources`", "`netIncomeReason`"):
+            self.assertIn(field, sec)
+        plain = self.read("js/plain.js")
+        self.assertIn("「%s」" % re.search(r"var NET_UNLABELLED = '([^']+)';", plain).group(1), sec)
+        for rel in ("js/plain.js", "js/analysis.js", "js/card-analysis.js"):
+            src = self.read(rel)
+            for word in A.FS_NET_LABELS.values():
+                self.assertNotIn(word, src, rel)
+        self.assertIn("fsNetCell(q, fs.netIncomeLabels)", self.read("js/analysis.js"))
+        self.assertIn("roeNetNote(t, fs.netIncomeLabels)", self.read("js/card-analysis.js"))
+
+    def test_card_and_page_wording_use_the_same_numbers(self):
+        """卡片細節那一行與分析頁標題裡寫死的「8 季」「13 個月」，跟常數相等。"""
+        ca = self.read("js/card-analysis.js")
+        self.assertIn("'%d 季的 EPS、%d 個月的營收、推算的算法與「推算對實際」的紀錄'" % (A.FS_QUARTERS, A.FS_REVENUE_MONTHS), ca)
+        sec = self.section()
+        self.assertIn("%d 個名詞（本益比、股價淨值比、殖利率、EPS、ROE、月營收年增、推算）" % 7, sec)
+        gl = self.read("js/glossary.js")
+        for term in ("本益比", "股價淨值比", "殖利率", "EPS", "ROE", "月營收年增", "推算"):
+            self.assertIn("'%s': '" % term, gl)
+
+
 class TestMain(unittest.TestCase):
     def test_wrong_slot_does_nothing_and_returns_two(self):
         with redirect_stdout(io.StringIO()) as out:

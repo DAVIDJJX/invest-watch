@@ -15,7 +15,7 @@ test_plain_js.py — 分析系列 A1-6／A1-7：「一眼看懂」的翻譯層�
   5. 名詞解釋有規格點名的詞；點一下展開、再點一下收起。
   6. 歷史模擬的那一句結論完全由數字決定：勝率、中位數、跟一次價差比、贏得多的視窗是不是同一次事件、預設哪一種。
   A1-7：
-  7. 位置的狀態詞就是卡片燈號的字（相對低檔區／中性／相對高檔區），不重算、不換字；「偏便宜／偏貴」只給匯率位置與估值。
+  7. 位置的狀態詞就是卡片燈號的字（相對低檔區／中性／相對高檔區），不重算、不換字；「偏便宜／偏貴」只給匯率位置；估值（FS1）用「本益比偏低／中間／本益比偏高」。
   8. 折溢價跟自己歷史的第 25／75 百分位比，不跟中位數比；不滿 20 個交易日是「資料不足（累積中 n/20）」。
   9. 「資料不足」「不適用」「暫時讀不到」是三種不同的狀態。
   10. 每一種白話模板至少三組測試（正常、極端、資料不足），輸出逐字比對。
@@ -73,7 +73,7 @@ class TestPlainJs(unittest.TestCase):
 
     def test_page_really_ran(self):
         self.assertTrue(self.report.get("loaded"), "測試頁沒有載到 js/plain.js 或 js/glossary.js")
-        self.assertEqual(self.report.get("total"), 13)
+        self.assertEqual(self.report.get("total"), 16)
 
     def test_three_states_follow_the_rules(self):
         """對照組：匯率位置的門檻改壞（60 改成 80）→ 這一條會紅。"""
@@ -118,6 +118,18 @@ class TestPlainJs(unittest.TestCase):
     def test_trend_templates_follow_the_constants(self):
         """A2a：趨勢的兩個白話模板在 SENTENCES 裡、天數跟著常數。對照組：白話不寫不含配息 → 這一條（與測試表那一條）會紅。"""
         self.case("trend_templates_follow_the_trend_constants")
+
+    def test_valuation_state_comes_from_the_analysis_file(self):
+        """FS1。對照組：前端自己拿百分位比門檻、或把未接來源／抓不到／不是個股混成同一種 → 這一條會紅。"""
+        self.case("valuation_state_comes_from_the_analysis_file")
+
+    def test_fundamentals_terms_are_in_the_glossary(self):
+        """FS1。對照組：名詞解釋少了「推算」→ 這一條會紅。"""
+        self.case("fundamentals_terms_are_in_the_glossary")
+
+    def test_net_income_note_says_which_kind_each_quarter_used(self):
+        """FS1 第 03 包（裁決丙）。對照組：不只一種時只寫第一種、或標籤不照分析檔給的 → 這一條會紅。"""
+        self.case("net_income_note_says_which_kind_each_quarter_used")
 
     def test_glossary(self):
         self.case("glossary_has_the_required_terms_and_opens_on_click")

@@ -19,6 +19,13 @@ test_analysis_page_js.py — 分析系列 A1 的暫時檢視頁（analysis-debug
   8. 總覽表不顯示任何計數或加總。
   9. 既有各區每個數字下面一行白話（不是空的）；相關矩陣每個標的一句；逐日／逐月明細只在摘要寫白話；表頭的名詞可以點、點了不會觸發排序。
   10. 試算結果有圖示列（風險、最像的三檔）。
+  FS1（財報；對照組見 scripts/mutations_feature/FS1.json）：
+  11. 總覽表多一欄估值（第五個面向）；細節橫跨八格。
+  12. 財報那一段接在成本後面、只列個股：三個比率與近 5／10 年百分位、最近幾季的單季 EPS 長條、近四季 EPS 與 ROE、月營收與年增率，
+      每一個數字帶資料日期與標籤；算不出來的寫資料不足與原因。
+  13. EPS 推算標「推算」、列出三個月各是已公布還是代入、淨利率與股數的依據；推算不出來就不印數字。
+  14. 推算對實際的紀錄表；還沒公布的那一季另外列「等公布」。
+  15. 這一輪抓不到＝紅字「暫時讀不到」、不印任何比率與推算；舊的分析檔沒有財報那一塊時寫明要等 15:30 那一輪。
 """
 import html
 import json
@@ -73,7 +80,7 @@ class TestAnalysisDebugJs(unittest.TestCase):
 
     def test_page_really_ran(self):
         self.assertTrue(self.report.get("loaded"), "測試頁沒有載到 js/analysis-debug.js")
-        self.assertEqual(self.report.get("total"), 39)
+        self.assertEqual(self.report.get("total"), 46)
 
     # --- A1-6：換匯助手（一眼看懂、位置、成本、規則表、歷史模擬、私人設定） ---
     def test_fx_glance_row(self):
@@ -207,6 +214,33 @@ class TestAnalysisDebugJs(unittest.TestCase):
     def test_validation(self):
         self.case("validation_blocks_bad_numbers_and_only_warns_on_sum")
 
+    # ---- FS1：財報那一段
+    def test_fundamentals_lists_only_stocks(self):
+        """對照組：不是個股的也列出來 → 這一條會紅。"""
+        self.case("fundamentals_section_lists_only_stocks")
+
+    def test_fundamentals_facts(self):
+        self.case("fundamentals_ratios_quarters_and_revenue_are_facts_with_dates")
+
+    def test_fundamentals_net_income_kind_is_shown_per_quarter(self):
+        """FS1 第 03 包（裁決丙）。對照組：季表不標用的是哪一種淨利、或沒有值的那一季不寫原因 → 這一條會紅。"""
+        self.case("fundamentals_net_income_kind_is_shown_per_quarter")
+
+    def test_fundamentals_forecast_is_labelled(self):
+        """對照組：推算的數字沒有標「推算」、或代入的月份沒有寫是代入 → 這一條會紅。"""
+        self.case("fundamentals_forecast_is_labelled_and_shows_its_inputs")
+
+    def test_fundamentals_log(self):
+        """對照組：落在區間外的那一筆寫成區間內 → 這一條會紅。"""
+        self.case("fundamentals_log_compares_forecasts_with_what_was_published")
+
+    def test_fundamentals_unavailable_is_loud(self):
+        """對照組：抓不到時寫成資料不足、或照樣印數字 → 這一條會紅。"""
+        self.case("fundamentals_unavailable_is_loud_and_prints_no_numbers")
+
+    def test_fundamentals_has_no_judgement(self):
+        self.case("fundamentals_has_no_judgement_or_counting")
+
     def test_profile_key_names_never_reach_the_dom(self):
         """對照組：表單欄位改用設定檔的鍵名當 id → 這一條會紅。"""
         self.case("profile_key_names_never_reach_the_dom")
@@ -254,8 +288,13 @@ class TestPageWiring(unittest.TestCase):
         for dep in ("js/lock.js", "js/storage.js", "js/concentration.js"):
             self.assertIn(dep, src)
             self.assertLess(src.index(dep), src.index("js/analysis.js"))
-        for sec in ("overview", "status", "fx", "risk", "cost", "decompose", "concentration", "adhoc"):
+        for sec in ("overview", "status", "fx", "risk", "cost", "fundamentals", "decompose", "concentration", "adhoc"):
             self.assertIn('id="%s"' % sec, src)
+        self.assertLess(src.index('id="cost"'), src.index('id="fundamentals"'))                 # FS1：財報那一段接在成本後面
+        js = self.read("js/analysis.js")
+        self.assertIn("var fsBox = pick('fundamentals');", js)
+        self.assertIn("fsBox.innerHTML = renderFundamentals(data.risk, data.market && data.market.latest && data.market.latest.assets);", js)
+        self.assertNotIn("fundamentals.json", js)                                               # 財報讀的是 risk.json，不多抓任何檔
         self.assertLess(src.index('id="overview"'), src.index('id="status"'))                   # 總覽（最上面一行就是分析狀態）在最上面
         self.assertLess(src.index('id="status"'), src.index('id="fx"'))
         self.assertIn("以上為量化整理，未經回測驗證，不構成投資建議。", src)

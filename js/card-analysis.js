@@ -11,6 +11,8 @@
  *       狀態的門檻與白話模板在 js/plain.js、位置的燈號在 js/indicators.js；這一支只負責「哪張卡的哪個面向看哪個數字」。
  *       摺疊區的每一列下面也多一行白話（plain.js 載入之後才有；沒載入就跟以前一樣只有數字）。
  * A2a：第四個面向「趨勢」——200 日均線位置與 12 個月價格報酬，讀 risk.json 的 trend（scripts/analyze.py 在 15:30 算），只顯示事實。
+ * FS1：第五個面向「估值」（只有個股）——本益比在自己近 10 年裡的百分位，讀 risk.json 的 fundamentals（同一個檔，不多任何請求）；
+ *      點開列出本益比、股價淨值比、殖利率、近四季 EPS、ROE、最新月營收年增與標明「推算」的 EPS 區間。只顯示事實與標明的推算。
  *
  * 純函式：facts(asset, risk, cost) 回一個物件；render(facts) 回 HTML 字串。不 fetch、不碰 DOM。
  * 抓檔與掛進卡片的事在 js/app.js（首屏畫完之後才抓）。
@@ -249,9 +251,10 @@
    *        risk／cost／fx 是 data/analysis 的三個檔，null 表示那一檔讀不到（顯示「分析資料暫時讀不到」，不是資料不足）。
    * 三種「沒有狀態」要分清楚：資料不足＝之後會有（虛線圓圈＋原因）；不適用＝這一類標的沒有這個面向（卡片不畫、總覽表寫灰字）；
    * 暫時讀不到＝檔案沒抓到。幾個面向各看各的：這裡沒有任何把它們加起來或數一數的函式。
-   * 之後 A3 要加情緒、估值：在 ASPECT_ORDER 加一個名字、在 BUILDERS 加一個函式，卡片與總覽表就會自己多一格（A2a 的趨勢就是這樣加的，排最後）。
+   * 之後 A3 要加情緒：在 ASPECT_ORDER 加一個名字、在 BUILDERS 加一個函式，卡片與總覽表就會自己多一格（A2a 的趨勢、FS1 的估值就是這樣加的，排最後）。
    */
   var ASPECT_ORDER = ['position', 'risk', 'cost', 'trend'];
+  ASPECT_ORDER.push('valuation');                // FS1：估值排最後（上一行一個字都不動：既有的突變拿它當錨點）
   var COST_MIN_DAYS = PREMIUM_MIN_DAYS;          // 折溢價與條塊溢價：自己的歷史滿幾個交易日才跟自己比
   var COST_PREMIUM_TAG = '確定';                 // 折溢價的狀態看哪一個口徑：確定（收盤對官方淨值，資料標籤「單一來源」）；預估口徑並列在細節裡
   /* 這幾類標的沒有「比平常貴或便宜」可比的成本 → 成本這個面向不適用 */
@@ -531,7 +534,76 @@
     return out;
   }
 
-  var BUILDERS = { position: positionAspect, risk: riskAspect, cost: costAspect, trend: trendAspect };
+  /* ---- 估值（FS1）：只有個股。數字與三態都是 scripts/analyze.py 在 15:30 那一輪算好的（data/analysis/risk.json 的 fundamentals，
+     跟風險、趨勢同一個檔）；這裡只挑出這一張卡的那一筆、交給 js/plain.js 換成狀態詞與白話，不自己拿百分位比門檻、不自己算推算。
+     不是個股＝不適用（卡片不畫）；個股但這一版沒有來源＝資料不足；這一輪抓不到＝暫時讀不到。只描述狀態，不是判斷。 */
+  var VALUATION_NOT_APPLICABLE = '這一類標的沒有財報（本益比、EPS 這些數字只有個股才有）';
+  var NOT_STOCK_TYPES = { bot_gold: true, bot_gold_bar: true, gold_est: true, finmind_fx: true, bot_fx: true, twse_index: true };
+  var HUNDRED_MILLION = 100000000;                // 營收用「億元」印
+  function rankNote(m) {
+    var w = (m && m.windows) || {};
+    return Object.keys(w).map(function (k) {
+      var x = w[k] || {};
+      return '近 ' + x.years + ' 年' + (isNum(x.pct) ? '第 ' + num(x.pct, 0) + ' 百分位' : '資料不足');
+    }).join('、');
+  }
+  function ratioFact(m, th, name, kind, unit, nd) {
+    var Pl = global.Plain, w = ((m && m.windows) || {})[th && th.window] || {};
+    var ok = m && isNum(m.value);
+    return { term: name, k: name, v: ok ? num(m.value, nd) + unit : '資料不足', label: (m && m.label) || '單一來源', date: (m && m.date) || '',
+             note: ok ? rankNote(m) : ((m && m.reason) || ''), plain: Pl.sentence('ratio', { kind: kind, value: m && m.value, pct: w.pct, years: w.years }) };
+  }
+  function forecastFact(name, f, d, label, madeOn) {
+    var Pl = global.Plain, ok = d && isNum(d.epsLow) && isNum(d.epsHigh);
+    return { term: '推算', k: name + '（' + label + '）', v: ok ? num(d.epsLow, 2) + '～' + num(d.epsHigh, 2) + ' 元' : '資料不足', label: label, date: madeOn || '',
+             note: ok ? '中間 ' + num(d.epsMid, 2) + ' 元；淨利率取近 ' + ((f.basis.margins || []).length) + ' 季的最低／平均／最高（' + pctText(f.basis.marginLowPct) + '／' + pctText(f.basis.marginMidPct) + '／' +
+                        pctText(f.basis.marginHighPct) + '）' : ((d && d.reason) || (f && f.reason) || ''),
+             plain: Pl.sentence('epsForecast', { low: d && d.epsLow, mid: d && d.epsMid, high: d && d.epsHigh, q: d && d.q, year: d && d.year, monthsActual: d && d.monthsActual }) };
+  }
+  /* 2026-12-22 裁決丙：ROE 那一格寫明近四季的歸屬母公司淨利用的是哪一種（字照分析檔的 netIncomeLabels）；舊的分析檔沒有這一欄就不多寫。 */
+  function roeNetNote(t, labels) {
+    var Pl = global.Plain, s = Pl && Pl.netIncomeNote ? Pl.netIncomeNote(t.netIncomeSources, labels) : '';
+    return s ? '；歸屬母公司淨利 ' + s : '';
+  }
+  function valuationAspect(asset, ctx) {
+    var Pl = global.Plain;
+    var out = { aspect: 'valuation', facts: [], extra: [], dates: '' };
+    if (ctx.risk === null) { out.state = Pl.unavailable('valuation'); return out; }
+    var fs = ctx.risk && ctx.risk.fundamentals;
+    if (!fs || !fs.assets) {
+      // 分析檔是舊的、還沒有財報這一塊（剛上線到第一次 15:30 之間）：個股是資料不足，其他類別不適用；不知道是哪一類就照實說
+      var cls = ctx.risk && ctx.risk.assets && ctx.risk.assets[asset.id] && ctx.risk.assets[asset.id].assetClass;
+      if (cls === 'stock') out.state = Pl.insufficient('valuation', '分析檔裡還沒有財報這一塊，15:30 那一輪跑過之後才有', Pl.valuationRule());
+      else if (cls || NOT_STOCK_TYPES[asset.type]) out.state = Pl.notApplicable('valuation', VALUATION_NOT_APPLICABLE);
+      else out.state = Pl.insufficient('valuation', '分析檔裡還沒有這個標的，不知道它是哪一類', Pl.valuationRule());
+      return out;
+    }
+    var e = fs.assets[asset.id], th = fs.thresholds || {};
+    out.state = Pl.valuationState(e, th);
+    if (!e || e.status !== 'ok') return out;
+    var v = e.valuation || {}, t = e.ttm || {}, f = e.forecast || {}, flabel = fs.forecastLabel || '推算';
+    out.facts.push(ratioFact(v.per, th, '本益比', 'per', ' 倍', 2));
+    out.facts.push(ratioFact(v.pbr, th, '股價淨值比', 'pbr', ' 倍', 2));
+    out.facts.push(ratioFact(v.dividendYield, th, '殖利率', 'yield', '%', 2));
+    out.facts.push({ term: 'EPS', k: '近四季 EPS', v: isNum(t.eps) ? num(t.eps, 2) + ' 元' : '資料不足', label: t.label || e.label || '單一來源', date: t.through || '',
+                     note: isNum(t.eps) ? (t.quarters || []).join('、') + ' 四季相加' : (t.reason || ''), plain: Pl.sentence('epsTtm', { eps: t.eps }) });
+    out.facts.push({ term: 'ROE', k: 'ROE（近四季）', v: isNum(t.roePct) ? pctText(t.roePct) : '資料不足', label: t.label || e.label || '單一來源', date: t.equityThrough || t.through || '',
+                     note: isNum(t.roePct) ? '期初 ' + t.equityFrom + '、期末 ' + t.equityThrough + ' 的權益取平均' + roeNetNote(t, fs.netIncomeLabels) : (t.roeReason || t.reason || ''),
+                     plain: Pl.sentence('roe', { pct: t.roePct }) });
+    var months = (e.revenue && e.revenue.months) || [], m = months[months.length - 1];
+    out.facts.push({ term: '月營收年增', k: '最新月營收年增', v: m && isNum(m.yoyPct) ? signedPct(m.yoyPct) : '資料不足', label: (e.revenue && e.revenue.label) || '單一來源',
+                     date: (m && m.month) || '', note: m ? m.month + ' 營收 ' + num(m.revenue / HUNDRED_MILLION, 1) + ' 億元' + (m.yoyReason ? '；' + m.yoyReason : '') : ((e.revenue && e.revenue.reason) || ''),
+                     plain: Pl.sentence('revenueYoy', { pct: m && m.yoyPct, month: m && m.month }) });
+    out.facts.push(forecastFact('下一季 EPS', f, f.nextQuarter || null, flabel, f.madeOn));
+    out.facts.push(forecastFact('全年 EPS', f, f.fullYear || null, flabel, f.madeOn));
+    out.extra.push({ text: '8 季的 EPS、13 個月的營收、推算的算法與「推算對實際」的紀錄', link: { href: 'analysis.html#fundamentals', text: '見分析分頁' } });
+    var q = (e.quarters || [])[(e.quarters || []).length - 1];
+    out.dates = '估值的資料日期：三個比率 ' + (v.date || '—') + '（來源每天算好的值，15:30 那一輪拿到的通常是前一個交易日的）；季報到 ' +
+                ((q && q.q) || '—') + '、月營收到 ' + ((e.revenue && e.revenue.through) || '—') + '。標「' + flabel + '」的是照規則算的，不是公布的數字。';
+    return out;
+  }
+
+  var BUILDERS = { position: positionAspect, risk: riskAspect, cost: costAspect, trend: trendAspect, valuation: valuationAspect };
 
   function aspects(asset, ctx) {
     if (!global.Plain || !asset) return null;                     // 白話層沒載入就什麼都不畫（由呼叫的人顯示「分析資料暫時讀不到」）

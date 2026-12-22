@@ -10,6 +10,8 @@
  *   圖示只是狀態的圖像，狀態詞一定並列——色弱或不懂隱喻的人只看字也懂。
  *   風險與成本用天氣（晴、多雲、雨）；位置用色點，不用天氣——低檔不等於好，不該配一個晴天。
  *   A2a：趨勢（200 日均線＋12 個月價格報酬）也用色點——向下不等於壞，同樣不配天氣。只描述狀態，不改變任何資金規則。
+ *   FS1：估值（本益比在自己近 10 年裡的百分位）也用色點——偏低不等於好。狀態詞是「本益比偏低／中間／本益比偏高」，
+ *        寫明是跟它自己的過去比；三態由 scripts/analyze.py 判好放在 risk.json 的 fundamentals，這裡只把 key 換成字。
  *
  * 「資料不足」與「不適用」是兩回事：資料不足＝之後會有（虛線圓圈＋原因）；不適用＝這一類標的沒有這個面向。
  *
@@ -36,11 +38,22 @@
   /* 面向、狀態詞、規則句。
      位置的三個詞就是卡片燈號的三個詞（js/indicators.js 的 positionSignal，A1-5 釘住）；這裡只是抄一份給圖例與測試對照，
      真正顯示的字一律從燈號函式的輸出拿（lampState），不在這裡另外判定。
-     情緒、估值要等 A3 才有資料，這裡先把詞定下來；它們的門檻到時候才定（目前沒有任何函式會產生這兩個面向的狀態）。
+     情緒要等 A3 才有資料，這裡先把詞定下來；它的門檻到時候才定（目前沒有任何函式會產生這個面向的狀態）。
+     估值 FS1 起有了（只有個股）：三態與門檻由 scripts/analyze.py 在 15:30 那一輪判好放在 data/analysis/risk.json 的 fundamentals
+     （門檻常數只在 Python 一份，數字跟著 JSON 的 thresholds 來），這裡不拿百分位自己比。
      趨勢 A2a 起有了：數字由 scripts/analyze.py 在 15:30 那一輪算好放在 data/analysis/risk.json 的 trend（門檻常數只在 Python 一份），
      這裡只把 JSON 的數字換成三態與白話；均線天數（maDays）、報酬天數（retDays）都從 JSON 拿，不在這裡另寫一份。 */
   function trendRule(maDays) {
     return '規則：現價高於 ' + (isNum(maDays) ? maDays + ' 日均線' : '長期均線') + '且近 12 個月價格報酬為正＝向上；都相反＝向下；其他＝持平。只描述趨勢狀態，不是判斷。';
+  }
+  /* 估值的規則句：門檻（lowPct／highPct）與視窗年數都從 risk.json 的 fundamentals.thresholds 拿；沒有就不寫數字 */
+  function valuationRule(th) {
+    var t = th || {};
+    var has = isNum(t.lowPct) && isNum(t.highPct) && isNum(t.windowYears);
+    return '規則：本益比在自己' + (has ? '近 ' + t.windowYears + ' 年' : '過去') + '的百分位' +
+           (has ? '低於 ' + n(t.lowPct, 0) + '%＝本益比偏低、高於 ' + n(t.highPct, 0) + '%＝本益比偏高、其餘＝中間'
+                : '偏低＝本益比偏低、偏高＝本益比偏高、其餘＝中間（門檻寫在分析檔裡）') +
+           '。都是跟它自己的過去比，只描述狀態，不是判斷。';
   }
   var ASPECTS = {
     position:   { name: '位置', icon: 'dot', words: { low: '相對低檔區', mid: '中性', high: '相對高檔區' },
@@ -51,7 +64,7 @@
                   rule: '規則：比自己一年的中位數低一成以上算便宜、高一成以上算偏貴，其餘算正常' },
     risk:       { name: '風險', words: { low: '平靜', mid: '正常', high: '劇烈' },
                   rule: '規則：1 年波動比 5 年波動低兩成以上算平靜、高兩成以上算劇烈，其餘算正常' },
-    valuation:  { name: '估值', words: { low: '偏便宜', mid: '中間', high: '偏貴' }, rule: '規則：A3 起才有' },
+    valuation:  { name: '估值', icon: 'dot', words: { low: '本益比偏低', mid: '中間', high: '本益比偏高' }, rule: valuationRule() },
     trend:      { name: '趨勢', icon: 'dot', words: { low: '向下', mid: '持平', high: '向上' }, rule: trendRule() },
     mood:       { name: '情緒', words: { low: '冷', mid: '中性', high: '熱' }, rule: '規則：A3 起才有' }
   };
@@ -148,6 +161,22 @@
     var key = t.above && t.ret12mPct > 0 ? 'high' : (!t.above && t.ret12mPct < 0 ? 'low' : 'mid');
     return make('trend', key, '現價' + versusMa(t.dist200Pct, t.maDays) + '、近 12 個月 ' + signed1(t.ret12mPct) + '（不含息，資料到 ' + (t.through || '—') + '）',
                 { rule: rule });
+  }
+  /* ---- 估值（FS1）：e 是 risk.json 的 fundamentals.assets[<id>]，th 是 fundamentals.thresholds。
+     status：notApplicable（不是個股）＝不適用；noSource（個股、但這一版沒有來源）＝資料不足；ok 以外的其他值（這一輪抓不到）＝暫時讀不到。
+     ok 的那一筆，三態照 e.state.key（analyze.py 判的）；這裡不拿百分位去比門檻。 */
+  var VALUATION_NOTE = '跟自己過去比';
+  function valuationState(e, th) {
+    var rule = valuationRule(th);
+    if (!e) return insufficient('valuation', '分析檔裡還沒有這個標的的財報', rule);
+    if (e.status === 'notApplicable') return notApplicable('valuation', e.reason);
+    if (e.status === 'noSource') return insufficient('valuation', e.reason || NA, rule);
+    if (e.status !== 'ok') return unavailable('valuation');
+    var s = e.state || {}, per = (e.valuation || {}).per || {};
+    var years = (th && isNum(th.windowYears)) ? th.windowYears : null;
+    if (!ASPECTS.valuation.words[s.key] || !isNum(s.pct) || !isNum(per.value)) return insufficient('valuation', s.reason || NA, rule);
+    return make('valuation', s.key, '本益比 ' + n(per.value, 1) + ' 倍，' + (years ? '近 ' + years + ' 年' : '過去') + '有 ' + n(s.pct, 0) +
+                '% 的日子比現在低（資料到 ' + (per.date || '—') + '）', { rule: rule, note: VALUATION_NOTE });
   }
   /* 資料不足的三種說法：還在累積（之後會有）、沒有這個面向（不適用）、檔案暫時讀不到 */
   function accumulating(aspect, have, need, rule, reason) {
@@ -398,8 +427,58 @@
       var v = Math.round(d.pct * 10) / 10;
       var head = '跟 ' + d.days + ' 個交易日前' + (d.from ? '（' + d.from + '）' : '') + '的收盤價比，';
       return head + (v === 0 ? '價格幾乎沒變' : '價格' + (v > 0 ? '漲了 ' : '跌了 ') + n(Math.abs(v), 1) + '%') + '；只算價格，不含配息。';
+    },
+    /* FS1 財報：三個比率（kind＝per／pbr／yield；value＝現在的值，pct＝視窗裡比現在低的日子佔幾 %，years＝視窗年數）。
+       沒有百分位（歷史不夠長）就只說這個數字的意思，並照實寫還排不出位置。 */
+    ratio: function (d) {
+      if (!isNum(d.value)) return NA;
+      var head = d.kind === 'pbr' ? '股價大約是每股淨值的 ' + n(d.value, 2) + ' 倍'
+        : d.kind === 'yield' ? '照最近一年配的現金股利，每 100 元的股價一年配 ' + n(d.value, 2) + ' 元'
+        : '股價大約是最近四季每股盈餘的 ' + n(d.value, 1) + ' 倍';
+      if (!isNum(d.pct) || !isNum(d.years)) return head + '；歷史還不夠長，排不出它在自己過去的位置。';
+      return head + '；過去 ' + d.years + ' 年有 ' + n(d.pct, 0) + '% 的日子比現在低。';
+    },
+    epsTtm: function (d) {
+      if (!isNum(d.eps)) return NA;
+      return '最近四季合起來，每一股' + (d.eps >= 0 ? '賺 ' : '虧 ') + n(Math.abs(d.eps), 2) + ' 元。';
+    },
+    roe: function (d) {
+      if (!isNum(d.pct)) return NA;
+      return '股東每放 100 元的本，公司最近四季' + (d.pct >= 0 ? '替他賺了 ' : '虧掉 ') + n(Math.abs(d.pct), 1) + ' 元。';
+    },
+    revenueYoy: function (d) {
+      if (!isNum(d.pct) || !d.month) return NA;
+      if (Math.abs(d.pct) < 0.05) return d.month + ' 的營收跟去年同一個月幾乎一樣。';
+      return d.month + ' 的營收比去年同一個月' + upDown(d.pct, '多', '少') + ' ' + n(Math.abs(d.pct), 1) + '%。';
+    },
+    /* 推算：一季（q、monthsActual＝三個月裡幾個月是已公布的營收）或全年（year、monthsActual＝12 個月裡幾個月）。一定寫明是推算。 */
+    epsForecast: function (d) {
+      if (!isNum(d.low) || !isNum(d.mid) || !isNum(d.high) || !isNum(d.monthsActual)) return NA;
+      var of = d.year ? 12 : 3, who = d.year ? d.year + ' 全年' : (d.q ? d.q + ' ' : '下一季');
+      return who + '的每股盈餘照規則推算是 ' + n(d.low, 2) + '～' + n(d.high, 2) + ' 元（中間 ' + n(d.mid, 2) + ' 元）：' + of + ' 個月裡有 ' +
+             d.monthsActual + ' 個月用已公布的營收，其餘用最近幾個月的平均代入。這是推算，不是公布的數字。';
     }
   };
+  /* FS1（2026-12-22 裁決丙）：歸屬母公司淨利用的是哪一種，照分析檔寫的標出來；這裡只排字，不判斷。
+     labels＝risk.json 的 fundamentals.netIncomeLabels（字是 scripts/analyze.py 的 FS_NET_LABELS，前端不另寫一份）。
+     netIncomeNote(items)：items＝[{q, source}]。都同一種 →「4 季都是「…」」；不只一種 → 照出現的順序一種一段、用「；」隔開。
+     沒有資料（舊的分析檔沒有這一欄）回空字串，畫面就不多寫；有季卻對不到標籤的，照實寫沒有標明，不猜。 */
+  var NET_UNLABELLED = '分析檔沒有標明是哪一種';
+  function netIncomeLabel(source, labels) {
+    return (source && labels && typeof labels[source] === 'string' && labels[source]) || NET_UNLABELLED;
+  }
+  function netIncomeNote(items, labels) {
+    var list = (items || []).filter(function (x) { return x && x.q; });
+    if (!list.length) return '';
+    var order = [], by = {};
+    list.forEach(function (x) {
+      var name = netIncomeLabel(x.source, labels);
+      if (!by[name]) { by[name] = []; order.push(name); }
+      by[name].push(x.q);
+    });
+    if (order.length === 1) return list.length + ' 季都是「' + order[0] + '」';
+    return order.map(function (name) { return by[name].join('、') + ' 是「' + name + '」'; }).join('；');
+  }
   function sentence(kind, data) {
     var f = SENTENCES[kind];
     if (!f) return NA;
@@ -414,6 +493,8 @@
     NA: NA, NOT_APPLICABLE: NOT_APPLICABLE, UNAVAILABLE: UNAVAILABLE, UNAVAILABLE_NOTE: UNAVAILABLE_NOTE,
     ASPECTS: ASPECTS, ICONS: ICONS, PREMIUM_RULE: PREMIUM_RULE, premiumRule: premiumRule, KINDS: Object.keys(SENTENCES),
     lampState: lampState, fxPositionState: fxPositionState, costState: costState, premiumState: premiumState, riskState: riskState,
+    valuationState: valuationState, valuationRule: valuationRule, VALUATION_NOTE: VALUATION_NOTE,
+    netIncomeLabel: netIncomeLabel, netIncomeNote: netIncomeNote, NET_UNLABELLED: NET_UNLABELLED,
     accumulating: accumulating, insufficient: insufficient, notApplicable: notApplicable, unavailable: unavailable,
     badge: badge, iconHtml: iconHtml, sentence: sentence, line: line,
     // A2a：趨勢
