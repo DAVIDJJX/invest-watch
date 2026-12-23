@@ -610,5 +610,17 @@
    "-k",
    "test_the_analysis_page_has_the_section_last_and_loads_the_script_after_its_dependencies"
   ]
+ },
+ {
+  "id": "F-AI1-52",
+  "desc": "印出來的換行不固定（Windows 上每一行結尾多一個 \\r）",
+  "file": "scripts/ai_report.py",
+  "old": "sys.stdout.reconfigure(encoding=\"utf-8\", errors=\"replace\", newline=\"\\n\")",
+  "new": "sys.stdout.reconfigure(encoding=\"utf-8\", errors=\"replace\")",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_printed_lines_end_in_a_plain_newline_on_every_system"
+  ]
  }
 ]

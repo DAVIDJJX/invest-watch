@@ -42,7 +42,9 @@ import traceback
 from datetime import datetime, timedelta, timezone
 
 try:
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    # 換行固定是 \n：Windows 預設會把印出來的每一行結尾換成 \r\n，私人 workflow 是逐行讀 pending／adhoc-args 的輸出，
+    # 多一個 \r 編號與參數就對不上了（workflow 跑在 Linux 上不受影響；在 Windows 上跑測試或手動執行會）。
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace", newline="\n")
 except Exception:
     pass
 

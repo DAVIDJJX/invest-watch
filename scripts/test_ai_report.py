@@ -991,6 +991,30 @@ class TestWorkflowTemplate(Base):
         self.assertEqual(run("pending", "--private", self.w.private), (0, ""))
         self.assertEqual(run()[0], 2)
 
+    def test_printed_lines_end_in_a_plain_newline_on_every_system(self):
+        """Windows 預設把印出來的每一行結尾換成 \\r\\n；私人 workflow 逐行讀 pending／adhoc-args 的輸出，多一個 \\r 就對不上。
+        這裡先把標準輸出換成「會自動補 \\r 的那一種」（等於 Windows 的預設）再跑真的程式，印出來的仍然只能是 \\n。
+        2026-12-24：第一包在 Windows 的筆電上，上面那一條就是紅在這裡。"""
+        self.w.ask()
+        rid2 = "20260130-080001-abc123"
+        self.w.ask(rid2, target={"kind": "symbol", "symbol": "FAKE.X", "assetClass": "index_etf", "expenseRatio": 0.5})
+        script = os.path.join(HERE, "ai_report.py")
+        wrapper = ("import io, runpy, sys\n"
+                   "sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='cp950', errors='replace', newline='\\r\\n')\n"
+                   "sys.argv = sys.argv[1:]\n"
+                   "try:\n"
+                   "    runpy.run_path(sys.argv[0], run_name='__main__')\n"
+                   "finally:\n"
+                   "    sys.stdout.flush()\n")
+
+        def run(*args):
+            p = subprocess.run([sys.executable, "-c", wrapper, script] + list(args), stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
+            return p.returncode, p.stdout
+
+        self.assertEqual(run("pending", "--private", self.w.private), (0, (RID + "\n" + rid2 + "\n").encode("ascii")))
+        code, out = run("adhoc-args", "--private", self.w.private, "--request", rid2)
+        self.assertEqual((code, out), (0, b"--adhoc\nFAKE.X\n--asset-class\nindex_etf\n--expense-ratio\n0.5\n"))
+
 
 class TestConstantsStayInOnePlace(unittest.TestCase):
     """同一個門檻只有一份：頁面、文件寫到的數字都跟程式的常數一樣。"""

@@ -830,6 +830,15 @@ git revert -m 1 <第二次合併的 commit> && git revert -m 1 3782bbe && git pu
 - 守門：新加的 7 個檔與改過的文件，擋字與隱私掃描都是 0 筆；`docs/ANALYSIS.md` 79 KB（上限 120 KB）。
 - 上線後要看的：私人倉庫三樣設定好之後按第一次——私人倉庫的 Actions 有跑、`ai/reports/` 有結果檔、`ai/usage.json` 這個月是 1、分析頁顯示報告與固定聲明；核對那一次實際用了多少 token。
 
+**第二包（2026-12-24）：第一包在筆電的全套測試紅 1 條，修掉**
+
+- 為什麼有這一包：第一包在雲端（Linux）全套 1472 條全綠，套到筆電（Windows）之後 `test_ai_report.py` 的 `test_end_to_end_through_the_command_line` 紅：`pending` 印出來的編號後面應該是 `\n`，筆電上是 `\r\n`。Windows 預設把印到標準輸出的每一行結尾換成 `\r\n`；`scripts/ai_report.py` 開頭只把標準輸出的編碼設成 UTF-8，沒有固定換行。筆電照規則停在推送之前，沒有開 PR。
+- 改了什麼：`scripts/ai_report.py` 開頭那一行加 `newline="\n"`（1 行，另加 2 行說明）。私人 workflow 跑在 Linux 上，本來就不會多 `\r`，行為沒有變；變的是在 Windows 上跑測試或手動執行時，`pending`、`adhoc-args` 印出來的每一行不再帶 `\r`。其他檔的程式沒有動。
+- 測試：`test_ai_report.py` 78 → 79 條。新的一條 `test_printed_lines_end_in_a_plain_newline_on_every_system` 先把標準輸出換成「會自動補 `\r` 的那一種」（等於 Windows 的預設）再跑真的程式，`pending` 與 `adhoc-args` 印出來的位元組只能是 `\n` 結尾；這樣在 Linux 的驗收機上也抓得到同一個問題，不必等到 Windows 才紅。
+- 突變：`AI1.json` 加 F-AI1-52（拿掉 `newline`）。**紅**（雲端實跑）。F-AI1-01～51 一個字都沒動；733 個錨點都剛好出現一次。
+- 全套（雲端 Python 3.13、有瀏覽器）：1472 → 1473 條全綠（跳過 3 條：沒有鹽）。前端、文件的規則、範本、五個頁面的版本號都沒有動，所以這一包沒有要先給 David 看 diff 的檔。
+- 沒有外部審查的意見要回（第一包沒有推上去、還沒有 PR），所以沒有 `replies.md`。
+
 **怎麼退回**
 
 - 合併前：分支還沒進 main，不必退。
