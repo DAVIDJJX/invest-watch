@@ -1,0 +1,12 @@
+{
+ "version": 1,
+ "note": "放在【私人倉庫 invest-data】的 ai/config.json。brains 是分析頁可以選的大腦：label 是畫面上看到的名稱，model 填 Claude API 的模型代號，effort 是思考強度（low／medium／high／xhigh／max）。defaultBrain 是預設選哪一個。monthlyCalls 是每月最多呼叫幾次（超過會在呼叫之前拒絕）。maxOutputTokens 是一次回答（含思考）的上限。journalMaxChars 是日誌全文的長度上限（超過就拒絕，不會只送一部分）。公開倉庫的這份範本故意不寫模型代號。",
+ "brains": [
+  {"key": "a", "label": "預設的大腦", "model": "<在這裡填模型代號>", "effort": "xhigh"},
+  {"key": "b", "label": "想看深一點時用的大腦", "model": "<在這裡填模型代號>", "effort": "high"}
+ ],
+ "defaultBrain": "a",
+ "monthlyCalls": 30,
+ "maxOutputTokens": 24000,
+ "journalMaxChars": 60000
+}

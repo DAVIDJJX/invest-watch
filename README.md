@@ -50,7 +50,7 @@ invest-watch/
 ├─ history.html          歷史頁（Phase 2）
 ├─ records.html          我的紀錄（Phase 3）
 ├─ settings.html         設定（Phase 3 / 4）
-├─ analysis.html         分析分頁：總覽表（A1-7；每個標的一列、每個面向一格）、狀態、換匯助手（A1-6）、風險總表（可排序）、相關矩陣（色階）、成本、財報（FS1；只有個股）、拆解、集中度、試算（A1-5）
+├─ analysis.html         分析分頁：總覽表（A1-7；每個標的一列、每個面向一格）、狀態、換匯助手（A1-6）、風險總表（可排序）、相關矩陣（色階）、成本、財報（FS1；只有個股）、拆解、集中度、試算（A1-5）、請 Claude 分析（AI1）
 ├─ analysis-debug.html   舊網址，只做跳轉到 analysis.html
 ├─ css/style.css         樣式，手機優先 RWD；預設柔和淺色，深色在設定頁切換（A1-4；顏色都是 CSS 變數）
 ├─ js/
@@ -69,7 +69,8 @@ invest-watch/
 │   ├─ plain.js          「一眼看懂」的翻譯層（A1-6；A1-7 推到全站）：圖示＋狀態詞＋規則、每個數字下面一行白話的模板（純函式）
 │   ├─ glossary.js       全站共用的名詞解釋（A1-6；A1-7 加了指標與呈現用的詞）：名詞點一下展開一句話的定義
 │   ├─ fxplan.js         換匯助手的私人設定與本月試算（A1-6；只在瀏覽器裡算；設定檔的鍵名只准出現在這一個檔案）
-│   └─ analysis.js       分析分頁：總覽表、換匯助手、表格與矩陣
+│   ├─ analysis.js       分析分頁：總覽表、換匯助手、表格與矩陣
+│   └─ ask.js            分析分頁最下面的「請 Claude 分析」（AI1）：按了才讀私人倉庫的設定、把要求寫進私人倉庫、等報告回來顯示；不碰金鑰、不呼叫任何外部主機
 ├─ lib/chart.umd.min.js  Chart.js 4.4.4，下載到本地，不依賴 CDN
 ├─ data/
 │   ├─ assets.json       監控清單設定檔 ← 要增減標的只改這一個檔
@@ -95,11 +96,15 @@ invest-watch/
 │   ├─ test_aspects_js.py／test_dashboard_requests_js.py  A1-7：卡片面向的離線測試；真的開瀏覽器量儀表板請求數（自己起一個只聽本機的小伺服器，不連外網）
 │   ├─ test_backfill_nav.py／test_premium_year_js.py／test_theme.py  A1-4：回補（離線、假回應）、成本圖示看近一年、配色與主題切換
 │   ├─ test_gold_estimate.py  G8B：台銀黃金的國際換算估算與筆電的停止硬打（離線：假的 Yahoo 回應、假的驗證頁，台銀 0 次）
+│   ├─ ai_report.py      AI1：請 Claude 分析的純計算部分（不連網）：組出要送的內容、檢查回應、寫報告、數每月次數；只在私人倉庫的 Actions 裡跑，寫檔只准寫到公開倉庫之外
+│   ├─ test_ai_report.py／test_ask_js.py  AI1 的離線測試（假的私人倉庫、假的回應、假的 SDK；分析頁那一段用無頭瀏覽器）
 │   ├─ autopilot_install.py  自動駕駛（P1）的安裝與檢查：裝「推送前的檢查」（git 的 pre-push）、設定事後偵測的起點；換電腦時跑一次
 │   └─ test_autopilot_guard.py／_prepush.py／_flow.py／_shell.py／_config.py  自動駕駛的離線測試（繞過寫法、推送前的檢查、通行證與整個流程、指令解析、設定一致性與隱私掃描）
 ├─ docs/ANALYSIS.md      分析方法（公開版）：五個面向、方法證據★、資料標籤、assetClass 對應、已實作的定義
 ├─ docs/AUTOPILOT.md     自動駕駛（P1）給 David 的白話說明：怎麼開始、放行、修改、停止；三道保護；擋不住的事
 ├─ docs/adhoc-workflow.example.yml  私人倉庫 invest-data 用的試算 workflow 範本（A1-3；內容不含任何代號，複製過去即可用）
+├─ docs/ai-workflow.example.yml     私人倉庫 invest-data 用的「請 Claude 分析」workflow 範本（AI1；整個流程只有這裡面的一小段連到 Claude API，金鑰是私人倉庫的 Secret）
+├─ docs/ai-config.example.json      私人倉庫 invest-data 的 ai/config.json 範本（AI1；大腦清單、預設、每月次數；故意不寫模型代號）
 ├─ docs/notify-workflow.example.yml 私人倉庫 invest-data 用的通知信 workflow 範本（P1；機器人開 issue → GitHub 寄信）
 ├─ .claude/              Claude Code 的專案設定——自動駕駛（P1）。這個資料夾只有下面五項進版控，其餘（worktree、截圖…）都被忽略
 │   ├─ settings.json     模型與思考強度的預設值、hook 掛在哪些事件、允許與拒絕的指令清單
@@ -405,6 +410,21 @@ Get-ScheduledTask -TaskName "InvestWatch-*" | Unregister-ScheduledTask -Confirm:
 
 代號與結果只在你的私人倉庫和你的瀏覽器裡；公開倉庫的 workflow 不會跑試算。
 
+## 請 Claude 分析（AI1）怎麼用
+
+分析分頁最下面那一段。它請 Claude 讀網站算好的數字與你私人倉庫裡的家庭投資日誌，寫一份只列事實與要考慮的點的白話報告；不下進出的指令、不給合計的評等。做法與規則見 `docs/ANALYSIS.md` 5.15。
+
+**第一次要在私人倉庫準備四樣（都只有你能做）：**
+
+1. **金鑰**：到 Claude Console 開一個專用的工作區，替它設每月花費上限，再建一把 API 金鑰。
+2. **存金鑰**：invest-data → Settings → Secrets and variables → Actions → New repository secret，名字打 `ANTHROPIC_API_KEY`，值貼金鑰。金鑰只放這裡，不要貼到任何對話、網頁或公開倉庫。
+3. **workflow**：invest-data → Add file → Create new file → 路徑打 `.github/workflows/ai-analyze.yml` → 把公開倉庫 `docs/ai-workflow.example.yml` 的內容整份貼上 → Commit。
+4. **設定檔**：invest-data → Add file → Create new file → 路徑打 `ai/config.json` → 貼上 `docs/ai-config.example.json` 的內容，把兩個 `model` 換成要用的模型代號，其他照需要改 → Commit。
+
+**之後每次用：** 開網站的分析分頁 → 拉到最下面 → 按「讀取設定與最近的報告」→ 選標的與大腦（停損價、目標價、想問的一句話都是選填）→ 送出 → 等一到三分鐘。每送出一次會用掉這個月的一次，並把日誌全文送給 Claude API。
+
+網站用的同步金鑰（GitHub 的那一把）不用改：送出只是把一個小檔寫進私人倉庫，跟存個人紀錄用的是同一個權限。要求、日誌、報告與 Claude 的金鑰都只在你的私人倉庫；公開倉庫的 workflow 不會跑這一段，也拿不到金鑰。
+
 ## 維運：出事的時候怎麼處理
 
 ### 回滾一次上線
@@ -443,6 +463,7 @@ git push
 | 2026-12-12 | 停點 MUT1：功能類突變改放純資料清單（接收段與自動駕駛新增的功能類突變寫進 `scripts/mutations_feature/<段>.json`，驗收機當天就跑；讀法嚴格、main 上已有的只准新增；`scripts/mutations_pending/` 停用）。一般模式。標籤 `stopMUT1` 在 `5e4230d`，其後尚有 `0d6102d`、`d78d23a`（驗收審查第 1 輪的修正、驗收機上 Y48 沒有跑到任何測試的修正），同一個合併 | `git revert -m 1 5ddf782 && git push --no-verify`（它是 b348212 之後的第一個合併；請 David 在主目錄的終端機下。**要加 `--no-verify`**，Claude 加這個旗標會被擋。退回之前先看 `scripts/mutations_feature/` 裡有幾個檔：退回之後那些功能類突變安靜地不再被跑，驗收機也看不出來；JSON 留著無害（舊版不讀）；`AGENTS.md` 第 5 點、技能檔與說明文件回到舊的寫法；保護的版本本來就沒換；排程、workflow、資料檔、網站不受影響） |
 | 2026-12-14 | 停點 WK1：Yahoo 週線同一個交易週只留一根（Yahoo 曾把週起點標成星期日，合併時以日期為鍵、留下兩根同值的棒；改以交易週為鍵、讀舊檔先去重、週對齊與補抓判斷用同一個規則；之前的波動略為低估，合併後第一次 15:30 起數字略為變動）。雲端施工、接收模式，只動分析程式、測試、功能類突變清單與文件。標籤 `stopWK1` 在 `241ad14`，其後尚有 `23aecf3`（Codex 第 1 輪意見的修正），同一個合併 | `git revert -m 1 e2868db && git push --no-verify`（它是 1d00579 之後的第一個合併；請 David 在主目錄的終端機下。**要加 `--no-verify`**，Claude 加這個旗標會被擋。退回之後合併又以日期為鍵、分析又直接讀檔；還沒被每週重抓改寫的資料檔維持原樣（重複棒還在），已改寫成每週一根的不會自己長回重複棒，除非 Yahoo 再把週起點標成星期日；`scripts/mutations_feature/WK1.json` 跟著消失；排程、workflow、前端不受影響） |
 | 2026-12-23 | 停點 FS1：個股財報事實＋EPS 推算（台股個股的卡片多一個「估值」圖示：本益比在自己近 10 年的百分位，本益比偏低／中間／本益比偏高；點開列本益比、股價淨值比、殖利率、近四季 EPS、ROE、月營收年增與標明「推算」的下一季、全年 EPS 區間；分析分頁多「財報」一段與「推算對實際」的紀錄。數字只在 15:30 那一輪向 FinMind 抓四個資料集算好，放在 `data/analysis/risk.json` 的 `fundamentals`，不新增檔案與請求）。雲端施工、接收模式；沒有動排程、workflow、資料檔與 `assets.json`，五個頁面只換了 css/js 的版本號。標籤 `stopFS1` 在 `8676450`，其後尚有 `121cd84`、`e9dad90`（Codex 第 1 輪的修正、David 2026-12-22 裁決丙的逐季標示） | `git revert -m 1 195cae7 && git push --no-verify`（請 David 在主目錄的終端機下。**要加 `--no-verify`**，Claude 加這個旗標會被擋。退回之後卡片與總覽表回到四個面向；`risk.json` 的 `fundamentals` 連同推算紀錄在下一次 15:30 消失，再上線時紀錄從空的記起；`scripts/mutations_feature/FS1.json` 跟著消失；排程、workflow 不受影響） |
+| （合併後補日期） | 停點 AI1：請 Claude 分析（分析分頁最下面多一段：選標的與大腦，把一筆要求寫進私人倉庫；私人倉庫的 workflow 呼叫 Claude API，把只列事實與要考慮的點的白話報告寫回私人倉庫，分析分頁讀回來顯示。公開倉庫這一半是純計算的 `scripts/ai_report.py`、`js/ask.js` 與兩份私人倉庫用的範本；金鑰、日誌、要求與報告都不進公開倉庫）。雲端施工、接收模式；沒有動排程、workflow、資料檔、`assets.json`、`net_policy.py` 與 `js/storage.js`，五個頁面換了 css/js 的版本號 | `git revert -m 1 <合併的 commit> && git push --no-verify`（請 David 在主目錄的終端機下。**要加 `--no-verify`**，Claude 加這個旗標會被擋。退回之後分析分頁沒有那一段；私人倉庫的 workflow、設定檔與已經產生的報告都還在，但 workflow 會因為公開倉庫沒有 `ai_report.py` 而失敗、不會呼叫 API；`scripts/mutations_feature/AI1.json` 跟著消失；排程、其他 workflow、資料檔不受影響） |
 | 2026-09-30 | 分析系列 A1-6：人民幣補齊（週線長歷史、日線回補、存摺價差、拆解）、卡片視窗名稱照實際天數、換匯助手（fx.json、預算池模型、歷史模擬）、「一眼看懂」呈現原則 | `git revert -m 1 c3c24ba && git push`（它是 bc028ac 之後的第一個合併；退回後換匯助手、人民幣的分析項目與「近 n 個交易日」的寫法消失，卡片回到「近 N 個月」；匯率日線會回到合併前的點數，雲端照常往後追加；私人倉庫裡的 fx-plan.json 不受影響） |
 | 2026-09-26 | 分析系列 A1-5：儀表板整合第一版（卡片的「分析」摺疊區、分析分頁、舊網址跳轉、docs 大小上限守門） | `git revert -m 1 bc028ac && git push`（它是 2520c18 之後的第一個合併；退回後分析分頁與卡片摺疊區消失、analysis-debug.html 變回表格頁，資料檔不受影響） |
 | 2026-09-25 | 分析系列 A1-3：試算清單（`--adhoc` 入口、結構性禁寫、檢視頁試算區、私人 workflow 範本） | `git revert -m 1 6292af2 && git push`（它是 d398775 之後的第一個合併；退回後私人倉庫的 adhoc-analyze workflow 會因為公開倉庫沒有 `--adhoc` 而失敗，已有的結果不受影響） |

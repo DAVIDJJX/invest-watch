@@ -785,6 +785,56 @@ git revert -m 1 <第二次合併的 commit> && git revert -m 1 3782bbe && git pu
 - 第一次合併（三個只讀的工具檔）：`git revert -m 1 3782bbe && git push`。沒有任何正式流程引用這三個檔，退回不影響抓取、排程與網站。
 - 標籤 `stopA0` 打在分支上第二次合併前的最後一個 commit（`git log --oneline stopA0 -1` 可查）。
 
+## 2026-12-23 · 停點 AI1 請 Claude 分析（雲端施工、接收模式；私人 workflow 需新增）
+
+分析分頁最下面多一段「請 Claude 分析」：選一個標的與大腦、按送出，使用者**自己私人倉庫**的 workflow 呼叫 Claude API，把一份只列事實與要考慮的點的白話報告寫回私人倉庫，分析分頁讀回來顯示。**報告不下進出的指令、不給合計的評等、不自己生價位；公開倉庫不存任何代號、日誌、要求、報告或金鑰。** 這一包是公開倉庫的這一半：純計算的 `scripts/ai_report.py`、分析頁的 `js/ask.js`、兩份給私人倉庫用的範本。排程、公開倉庫的 workflow、資料檔、`assets.json`、`net_policy.py`、`js/storage.js`、`js/analysis.js` 一個字都沒動。做法與規則寫在 `docs/ANALYSIS.md` 5.15。
+
+**私人 workflow 需新增**：上線後要在私人倉庫放 `.github/workflows/ai-analyze.yml`（內容＝`docs/ai-workflow.example.yml`）與 `ai/config.json`（照 `docs/ai-config.example.json`，填模型代號），並把 Claude API 的金鑰存成私人倉庫的 Secret `ANTHROPIC_API_KEY`。這三樣都只有倉庫主人能做；沒做之前，分析頁那一段按「讀取」會寫明「私人倉庫還沒有設定」，其他什麼都不會發生。
+
+**改了什麼**
+
+- `scripts/ai_report.py`（新；不連網、不 import 任何連線用的套件；只在私人倉庫的 Actions 裡跑）。四個子指令：
+  - `pending`：列出 `ai/inbox` 裡還沒有結果的要求，由舊到新，一次最多 `PENDING_MAX` 筆。
+  - `adhoc-args`：要求看的是不在清單上的代號時，印出 `analyze.py --adhoc` 要的參數（不含 `--out`）。
+  - `prepare`：檢查要求與私人設定檔 → **先**看這個月的次數到上限了沒有 → 讀 `journal/*.md` 的全文（超過 `journalMaxChars` 就拒絕，不截斷）→ 收集這個標的的數字（清單上的讀公開倉庫的 `data/latest.json` 與 `data/analysis/*.json`；不在清單上的讀私人倉庫**當天**的試算結果）→ 使用者兩個價位都填了才算風險報酬比 → 寫出 `call.json`（要送給 API 的模型、思考強度、輸出上限、規則、內容）。不該送的（超過次數、設定不對、日誌太長、要求不對、當天沒有試算結果）直接寫出「沒有送出」的結果檔。
+  - `finish`：讀 API 的回應 → 只有 API 真的回了訊息才把這個月的次數加一 → 依結束原因分成完成／回答被截斷／Claude 沒有回答／失敗，各有自己的狀態 → 檢查五個固定的段落少了哪幾段、有沒有出現守門清單上的詞（照樣顯示、列在 `flaggedWords`）→ 寫 `ai/reports/<編號>.json`、`ai/index.json`、`ai/usage.json`，把要求檔從 `ai/inbox` 拿掉。
+  - 兩層禁寫：`--private`、`--work` 落在公開倉庫目錄裡就結束；之後每一次寫檔都要在這兩個目錄底下。`--work` 不可以在私人倉庫裡面。程式壞掉時也會寫一筆「失敗」的結果，畫面不會空等。
+  - 規則（`system_prompt()`）裡不准用的詞直接取自 `scripts/test_analysis_guards.py` 的清單，這支程式自己不寫死任何一個。
+- `docs/ai-workflow.example.yml`（新；私人倉庫用的範本）：`ai/inbox/**` 有新檔就跑；權限只有 `contents: write`；公開倉庫 main 唯讀取出、不留 credential；呼叫 Claude API 的是範本裡的一小段 Python（官方 SDK、串流、取最後的訊息、不重試；失敗照實寫進回應檔），金鑰只交給那一個程式；最後把 `ai/`（與 `adhoc/`）commit 回私人倉庫，訊息不含代號。
+- `docs/ai-config.example.json`（新；私人倉庫 `ai/config.json` 的範本）：兩個大腦、預設、每月 30 次。**故意不寫模型代號**（填的是佔位字，不改就會被 `prepare` 拒絕）；公開倉庫的程式、頁面、範本裡沒有任何模型代號，有測試釘住。
+- `js/ask.js`（新）、`analysis.html`：`#adhoc` 後面多一段 `#ask`。開頁不讀任何東西；按「讀取」才讀私人倉庫的設定與清單、公開的 `data/latest.json`。送出＝先 `Storage.testConnection()` 確認倉庫是私人的，再用原本就有的 `Storage.saveFile` 把要求寫進 `ai/inbox/<編號>.json`；之後每 20 秒讀一次結果、最多 36 次。報告的文字一律先跳脫，只認「## 標題」與「- 條列」。金鑰與模型代號不進畫面。`analysis.html` 的 meta description 補了幾個字（同一個標籤，內容變長）。
+- `scripts/test_analysis_guards.py`：`CORE_FILES` 加這一段的 7 個檔（擋字與隱私掃描都掃得到它們）。這是要先給 David 看 diff 的檔，只加了這 3 行。
+- 五個頁面的 css/js 版本號 `20261222-1` → `20261223-1`（`scripts/bump_assets.py`）；`scripts/test_theme.py` 釘住的那一行跟著換。`settings.html`、`records.html` 是要先給 David 看 diff 的檔，這次只有版本號那幾行。
+- `scripts/mutations_feature/AI1.json`（新）：F-AI1-01～51。`MUT1.json`、`WK1.json`、`FS1.json` 與 `scripts/mutations/` 沒有動。
+- 文件：`docs/ANALYSIS.md` 新的 5.15 與第 5 節標題；`README.md` 檔案結構、「請 Claude 分析（AI1）怎麼用」一段、回滾表一列。
+
+**跟 11/8 設計稿、12/23 草稿不同的地方**
+
+- **送出不是觸發 workflow，是寫一個要求檔**。草稿第 8 點原本要在 `js/storage.js` 加一個觸發 workflow 的函式，使用者的 GitHub 金鑰要多開 Actions 的讀寫權限。改成把要求寫進私人倉庫的 `ai/inbox/`、私人 workflow 看到新檔就跑：金鑰不必多開權限（權限越少越好）、`js/storage.js` 與 `settings.html` 的內容不必改、每一筆要求都留在檔案裡不會漏。
+- **真的呼叫 Claude API 沒有在任何地方實測**。公開倉庫的驗收機與外部審查都沒有金鑰（11/3 的原則）。測試用假的回應走完 `prepare` → 呼叫 → `finish`，範本裡呼叫 API 的那一小段配假的 SDK 跑過。第一次真的呼叫是上線、私人倉庫設定好之後使用者按的那一次；那一次要核對結果檔與實際用量。
+- **不開 API 的自動改用別的模型**：選了哪個大腦就是哪個，沒有回答就照實寫成「Claude 沒有回答」。
+- 設計稿把整段放私人倉庫；這裡只有 workflow 與設定檔在私人倉庫，計算與檢查在公開倉庫（才有測試、突變、外部審查與審查代理）。在網站上輸入日誌這一版不做。
+
+**既有測試的改動**（其他既有測試一條都沒改，既有突變一個都沒動）
+
+1. `test_analysis_guards.py`：`CORE_FILES` 加 7 個檔（見上）。
+2. `test_theme.py`：版本字串。
+
+**怎麼驗的**
+
+- 新測試（假的私人倉庫、假的回應；代號、名稱、數字都是隨手編的）：`test_ai_report.py` 78 條（設定檔決定模型、強度與輸出上限；每月次數的邊界、月份照台北時間、只有真的回了才加一；日誌全文、剛好到上限、超過就整份拒絕、只讀 `journal/` 底下的 `.md`；數字從哪幾個檔來、長清單不送、缺的照實寫；不在清單上的代號只用當天的試算；風險報酬比的算法與四種不算的情況；要求的每一種錯；規則的字句與五個標題；每一種結局；清單與待處理；兩層禁寫與不連網；範本裡呼叫 API 的那一段配假的 SDK；命令列從頭到尾；常數只有一份）、`test_ask_js.py` 22 條（無頭瀏覽器開 `test_ask.html` 的 18 題，加 3 條看原始碼的）。
+- 突變（`python scripts/mutations/run_mutations.py F-AI1-01 … F-AI1-51 --no-baseline`）：51 個**全部紅**。另外把改到同一批檔案或測試的既有突變 61 個重跑一遍，結果跟預期一致。`--check-anchors`：732 個錨點都剛好出現一次（施工前 681 個）。
+- 全套 `python -m unittest discover -s scripts -p "test_*.py"`（雲端 Python 3.13、有瀏覽器）：施工前 1372 條 → 施工後 1472 條全綠（跳過 3 條：沒有鹽）。
+- 首屏請求數：`test_dashboard_requests_js.py` 全綠；`index.html` 不載 `js/ask.js`（有測試）。
+- DOM 只增不減：施工前後各用無頭瀏覽器開 `index.html` 與 `analysis.html`（本機 127.0.0.1 的伺服器、倉庫現在的資料）逐行比。`index.html` 一行不差（只有走勢小圖的亂數 id 不同）；`analysis.html` 舊的每一行都在、多 18 行（新的那一段、它的樣式、多載的一支 js），另外 meta description 那一行內容變長。
+- 守門：新加的 7 個檔與改過的文件，擋字與隱私掃描都是 0 筆；`docs/ANALYSIS.md` 79 KB（上限 120 KB）。
+- 上線後要看的：私人倉庫三樣設定好之後按第一次——私人倉庫的 Actions 有跑、`ai/reports/` 有結果檔、`ai/usage.json` 這個月是 1、分析頁顯示報告與固定聲明；核對那一次實際用了多少 token。
+
+**怎麼退回**
+
+- 合併前：分支還沒進 main，不必退。
+- 合併後：主目錄 `git revert -m 1 <合併的 commit> && git push --no-verify`（請 David 在主目錄的終端機下，要加 `--no-verify`；不改寫歷史、不刪標籤）。退回後分析分頁沒有那一段。私人倉庫的 workflow、設定檔、金鑰與已經產生的報告都還在；之後如果還有要求檔進來，workflow 會因為公開倉庫沒有 `ai_report.py` 而失敗，不會呼叫 API、不花錢。要連私人倉庫那一半也停掉，刪掉私人倉庫的 `.github/workflows/ai-analyze.yml` 與 Secret 即可。`scripts/mutations_feature/AI1.json` 跟著消失；排程、其他 workflow、資料檔不受影響。
+
 ## 2026-12-20 · 停點 FS1 個股財報事實＋EPS 推算（雲端施工、接收模式；2026-12-23 合併 195cae7）
 
 **合併紀錄（2026-12-23）**

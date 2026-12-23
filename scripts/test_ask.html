@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <title>js/ask.js 離線測試頁</title>
+</head>
+<body>
+  <!-- 這一頁不連網、不讀資料檔：私人倉庫、密碼鎖、公開的行情檔、計時器全部是假的，直接呼叫 js/ask.js 逐題檢查。
+       結果以 JSON 放在 id 叫 result 的區塊，給 scripts/test_ask_js.py 讀。代號、名稱、數字都是隨手編的測試值。 -->
+  <div id="mount"></div>
+  <pre id="result"></pre>
+  <script src="../js/ask.js"></script>
+  <script>
+    (function () {
+      var results = [], drawn = [];
+      var A = window.AskClaude, loaded = !!A;
+      var chain = Promise.resolve();
+      function add(name, fn) {
+        chain = chain.then(function () {
+          var problems = [];
+          return Promise.resolve().then(function () { return fn(problems); })
+            .catch(function (e) { problems.push('例外：' + (e && e.message)); })
+            .then(function () { results.push({ name: name, ok: problems.length === 0, problems: problems }); });
+        });
+      }
+      function same(p, what, got, want) {
+        var g = JSON.stringify(got), w = JSON.stringify(want);
+        if (g !== w) p.push(what + '：應為 ' + w + '，得到 ' + g);
+      }
+      function has(p, what, text, needle) { if (String(text).indexOf(needle) < 0) p.push(what + '：找不到「' + needle + '」'); }
+      function hasNot(p, what, text, needle) { if (String(text).indexOf(needle) >= 0) p.push(what + '：不該出現「' + needle + '」'); }
+
+      // 不該出現的字（拆開拼，免得守門掃到這一頁自己）
+      var BANNED = ['偏' + '買', '偏' + '賣', '主' + '力', '建' + '議', '買' + '進', '賣' + '出', '總' + '分', '分' + '數'];
+      var FOOTER = '以上為量化整理，未經回測驗證，不構成投資' + '建' + '議。';
+      var COUNTING = /[0-9０-９一二兩三四五六七八九十]+\s*(個|項)\s*(面向|指標|燈號|圖示)/;
+      var FAKE_KEY = 'github_pat_FAKEFAKEFAKEFAKE';
+      var NOW = new Date(Date.UTC(2026, 0, 30, 8, 0, 0));
+      var ID = '20260130-080000-abc123';
+
+      function config() {
+        return { version: 1, brains: [{ key: 'a', label: '測試大腦甲', model: 'fake-model-a', effort: 'xhigh' },
+                                      { key: 'b', label: '測試大腦乙', model: 'fake-model-b', effort: 'high' }],
+                 defaultBrain: 'b', monthlyCalls: 30 };
+      }
+      function index() {
+        return { version: 1, month: { key: '2026-01', calls: 2, limit: 30 },
+                 reports: [{ id: '20260129-010203-zzz999', status: 'done', statusText: '完成', requestedAt: '2026-01-29T01:02:03.000Z',
+                             finishedAt: '2026-01-29T09:05:00+08:00', targetLabel: '測試甲', brainLabel: '測試大腦甲' },
+                           { id: 'not an id', status: 'failed', statusText: '失敗', targetLabel: '壞掉的一列', brainLabel: '—' }] };
+      }
+      function latest() {
+        return { assets: { fake_a: { name: '測試甲' }, fake_b: { name: '測試乙' }, fake_est: { name: '估算', estimateOf: 'fake_a' } } };
+      }
+      function report(over) {
+        var r = { version: 1, id: ID, status: 'done', statusText: '完成', requestedAt: '2026-01-30T08:00:00.000Z', finishedAt: '2026-01-30T16:02:00+08:00',
+                  target: { kind: 'listed', id: 'fake_a' }, targetLabel: '測試甲', question: '測試問題', footer: FOOTER,
+                  brain: { key: 'b', label: '測試大腦乙', effort: 'high' },
+                  dataDates: { market: '2026-01-30', analysisGeneratedAt: '2026-01-30T15:31:00+08:00' },
+                  riskReward: null, journalFiles: ['journal/decisions.md'],
+                  usage: { inputTokens: 1000, outputTokens: 2000, month: '2026-01', monthCalls: 3, monthlyLimit: 30 },
+                  report: '## 這次看的是什麼\n測試甲，假的內容。\n## 事實\n- 第一點\n- 第二點', missingSections: [], flaggedWords: [], servedModel: 'fake-model-b' };
+        Object.keys(over || {}).forEach(function (k) { r[k] = over[k]; });
+        return r;
+      }
+
+      function world(opts) {
+        var o = opts || {}, calls = [], timers = [], fetched = [];
+        var files = o.files || { 'ai/config.json': config(), 'ai/index.json': index() };
+        var storage = {
+          init: function () { calls.push(['init']); return Promise.resolve(); },
+          loadFile: function (path) {
+            calls.push(['loadFile', path]);
+            if (o.notGithub) return Promise.resolve({ data: null, sha: null, path: path, reason: 'not-github' });
+            if (o.failLoad && o.failLoad(path)) return Promise.reject(new Error('假的讀取錯誤'));
+            return Promise.resolve({ data: files[path] === undefined ? null : files[path], sha: 'x', path: path });
+          },
+          saveFile: function (path, data, message) {
+            calls.push(['saveFile', path, data, message]);
+            if (o.failSave) return Promise.reject(new Error('假的寫入錯誤'));
+            files[path] = data;
+            return Promise.resolve(true);
+          },
+          testConnection: function () {
+            calls.push(['testConnection']);
+            return o.publicRepo ? Promise.reject(new Error('假的：這個倉庫是公開的')) : Promise.resolve({ private: true });
+          },
+          getPat: function () { calls.push(['getPat']); return FAKE_KEY; }
+        };
+        var section = document.createElement('section');
+        document.getElementById('mount').appendChild(section);
+        A._setScheduler(function (fn, ms) { timers.push({ fn: fn, ms: ms }); });
+        var ctl = A.mount(section, { storage: storage, lock: { gate: function (fn) { calls.push(['gate']); fn(); } },
+                                     fetchJSON: function (url) { fetched.push(url); return Promise.resolve(latest()); },
+                                     now: function () { return NOW; }, suffix: function () { return 'abc123'; } });
+        return { ctl: ctl, section: section, calls: calls, timers: timers, fetched: fetched, files: files,
+                 names: function () { return calls.map(function (c) { return c[0] + (c[1] ? ' ' + c[1] : ''); }); },
+                 html: function () { drawn.push(section.innerHTML); return section.innerHTML; },
+                 text: function () { return section.textContent; },
+                 set: function (id, v) { section.querySelector('#' + id).value = v; } };
+      }
+
+      if (loaded) {
+        add('opening_the_page_reads_nothing_and_shows_only_the_load_button', function (p) {
+          var w = world();
+          same(p, '開頁時對私人倉庫的呼叫', w.calls, []);
+          same(p, '開頁時抓的公開檔', w.fetched, []);
+          same(p, '計時器', w.timers.length, 0);
+          if (!w.section.querySelector('#ask-load')) p.push('沒有「讀取」按鈕');
+          if (w.section.querySelector('#ask-form')) p.push('還沒讀取就畫了表單');
+          has(p, '說明', w.text(), '金鑰、日誌與報告都只在私人倉庫');
+          w.html();
+          // 真的頁面走的是 boot()：頁面上有 id 叫 ask 的那一段就掛上去，同樣什麼都不讀
+          var seen = [], oldStorage = window.Storage, oldLock = window.Lock, oldFetch = window.fetch;
+          function spy(name) { return function () { seen.push(name); return Promise.resolve({ data: null }); }; }
+          var real = document.createElement('section');
+          real.id = 'ask';
+          document.getElementById('mount').appendChild(real);
+          window.Storage = { init: spy('init'), loadFile: spy('loadFile'), saveFile: spy('saveFile'), testConnection: spy('testConnection'), getPat: spy('getPat') };
+          window.Lock = { gate: function (fn) { seen.push('gate'); fn(); } };
+          window.fetch = spy('fetch');
+          var ctl = null;
+          try { ctl = A.boot(); } finally { window.Storage = oldStorage; window.Lock = oldLock; window.fetch = oldFetch; }
+          if (!ctl) p.push('boot() 沒有把頁面上的那一段掛起來');
+          same(p, 'boot() 之後對私人倉庫、密碼鎖與網路的呼叫', seen, []);
+          if (!real.querySelector('#ask-load')) p.push('boot() 之後沒有「讀取」按鈕');
+          real.parentNode.removeChild(real);
+        });
+
+        add('load_reads_config_index_and_the_asset_list_then_draws_the_form', function (p) {
+          var w = world();
+          return w.ctl.load().then(function () {
+            same(p, '讀取的順序', w.names(), ['gate', 'init', 'loadFile ai/config.json', 'loadFile ai/index.json']);
+            same(p, '公開檔', w.fetched, ['data/latest.json']);
+            var opts = Array.prototype.map.call(w.section.querySelectorAll('#ask-target option'), function (o) { return o.value + '=' + o.textContent; });
+            same(p, '標的選單（估算不是標的；最後是其他代號）', opts, ['fake_a=測試甲', 'fake_b=測試乙', '__symbol=其他代號（不在清單上）']);
+            var brains = Array.prototype.map.call(w.section.querySelectorAll('#ask-brain option'), function (o) { return o.value + '=' + o.textContent + (o.selected ? '*' : ''); });
+            same(p, '大腦選單（預設的那個先選好）', brains, ['a=測試大腦甲', 'b=測試大腦乙*']);
+            has(p, '本月次數', w.section.querySelector('#ask-usage').textContent, '這個月已用 2／30 次');
+            has(p, '送出按鈕寫明代價', w.section.querySelector('#ask-send').textContent, '會用掉這個月的一次，並把日誌全文送給 Claude API');
+            hasNot(p, '模型代號不進畫面', w.html(), 'fake-model');
+            same(p, '問題的長度上限', w.section.querySelector('#ask-question').getAttribute('maxlength'), String(A.QUESTION_MAX));
+          });
+        });
+
+        add('usage_of_another_month_is_not_shown_as_this_months', function (p) {
+          var idx = index();
+          idx.month = { key: '2025-12', calls: 9, limit: 30 };
+          var w = world({ files: { 'ai/config.json': config(), 'ai/index.json': idx } });
+          return w.ctl.load().then(function () { has(p, '上個月的次數不算', w.section.querySelector('#ask-usage').textContent, '這個月已用 0／30 次'); w.html(); });
+        });
+
+        add('unset_and_not_set_up_and_unreadable_are_three_different_messages', function (p) {
+          var a = world({ notGithub: true }), b = world({ files: {} }), c = world({ files: { 'ai/config.json': { brains: 'x' } } });
+          var d = world({ failLoad: function () { return true; } });
+          return a.ctl.load().then(function () { return b.ctl.load(); }).then(function () { return c.ctl.load(); }).then(function () { return d.ctl.load(); })
+            .then(function () {
+              has(p, '本機模式', a.section.querySelector('#ask-unset').textContent, '到設定頁開啟雲端同步後再讀');
+              same(p, '本機模式只讀一次就停', a.names(), ['gate', 'init', 'loadFile ai/config.json']);
+              has(p, '沒有設定檔', b.section.querySelector('#ask-noconfig').textContent, '私人倉庫裡還沒有 ai/config.json；設定步驟見 docs/ANALYSIS.md 的 5.15');
+              has(p, '設定檔格式不對', c.section.querySelector('#ask-noconfig').textContent, 'brains（大腦清單）的格式不對');
+              has(p, '讀不到', d.section.querySelector('#ask-error').textContent, '讀不到：假的讀取錯誤');
+              [a, b, c, d].forEach(function (w) { if (w.section.querySelector('#ask-form')) p.push('不該畫表單'); w.html(); });
+            });
+        });
+
+        add('request_rules_are_the_same_as_the_scripts', function (p) {
+          var cfg = config();
+          var ok = A.buildRequest({ target: 'fake_a', brain: 'a', stopPrice: '90', targetPrice: '130', question: ' 測試問題 ' }, cfg, ID, NOW);
+          same(p, '清單上的標的', ok, { ok: true, errors: [], request: { version: 1, id: ID, requestedAt: '2026-01-30T08:00:00.000Z',
+               target: { kind: 'listed', id: 'fake_a' }, brain: 'a', stopPrice: 90, targetPrice: 130, question: '測試問題' } });
+          var sym = A.buildRequest({ target: A.OTHER, symbol: ' FAKE.L ', assetClass: 'index_etf', expenseRatio: '0.07' }, cfg, ID, NOW);
+          same(p, '其他代號（沒選大腦＝預設的）', sym.request && [sym.request.target, sym.request.brain, sym.request.stopPrice, sym.request.targetPrice],
+               [{ kind: 'symbol', symbol: 'FAKE.L', assetClass: 'index_etf', expenseRatio: '0.07' }, 'b', null, null]);
+          var bad = [[{ target: '' }, '請選要看的標的'], [{ target: A.OTHER, symbol: 'A B', assetClass: 'stock' }, '代號格式不對'],
+                     [{ target: A.OTHER, symbol: '...', assetClass: 'stock' }, '代號格式不對'],
+                     [{ target: A.OTHER, symbol: 'FAKE', assetClass: 'gold_tw' }, '請選類別'],
+                     [{ target: A.OTHER, symbol: 'FAKE', assetClass: 'stock', expenseRatio: '21' }, '費用率要是 0 到 20 的數字'],
+                     [{ target: 'fake_a', stopPrice: '90' }, '停損價與目標價要嘛兩個都填、要嘛兩個都不填'],
+                     [{ target: 'fake_a', targetPrice: '130' }, '停損價與目標價要嘛兩個都填、要嘛兩個都不填'],
+                     [{ target: 'fake_a', stopPrice: '-1', targetPrice: '5' }, '停損價要是大於 0 的數字'],
+                     [{ target: 'fake_a', stopPrice: '1', targetPrice: 'abc' }, '目標價要是大於 0 的數字'],
+                     [{ target: 'fake_a', brain: 'nobody' }, '請選大腦'],
+                     [{ target: 'fake_a', question: new Array(A.QUESTION_MAX + 2).join('問') }, '問題要是一行']];
+          bad.forEach(function (c) {
+            var r = A.buildRequest(c[0], cfg, ID, NOW);
+            if (r.ok || r.request !== null) p.push('應該被擋下：' + JSON.stringify(c[0]));
+            else if (r.errors.join('；').indexOf(c[1]) < 0) p.push('原因不對：' + JSON.stringify(c[0]) + ' → ' + r.errors.join('；'));
+          });
+          var edge = A.buildRequest({ target: 'fake_a', question: new Array(A.QUESTION_MAX + 1).join('問') }, cfg, ID, NOW);
+          if (!edge.ok) p.push('剛好 ' + A.QUESTION_MAX + ' 個字應該可以');
+        });
+
+        add('send_checks_the_repo_is_private_then_writes_one_request_file', function (p) {
+          var w = world();
+          return w.ctl.load().then(function () {
+            w.set('ask-target', 'fake_b'); w.set('ask-brain', 'a'); w.set('ask-stop', '90'); w.set('ask-goal', '130'); w.set('ask-question', '測試問題');
+            w.calls.length = 0;
+            return w.ctl.send();
+          }).then(function () {
+            same(p, '呼叫的順序（先確認私人、再寫一個檔）', w.names(), ['testConnection', 'saveFile ai/inbox/' + ID + '.json']);
+            var save = w.calls[1];
+            same(p, '寫進去的要求', save[2], { version: 1, id: ID, requestedAt: '2026-01-30T08:00:00.000Z', target: { kind: 'listed', id: 'fake_b' },
+                                              brain: 'a', stopPrice: 90, targetPrice: 130, question: '測試問題' });
+            same(p, 'commit 訊息固定幾個字', save[3], 'ai 要求');
+            same(p, '排了一次讀取', w.timers.map(function (t) { return t.ms; }), [A.POLL_SECONDS * 1000]);
+            same(p, '狀態', w.section.querySelector('#ask-job').getAttribute('data-status'), 'waiting');
+            has(p, '等待的說明', w.text(), '已送出，等私人倉庫的 workflow 算完');
+            if (!w.section.querySelector('#ask-send').disabled) p.push('等結果的時候送出按鈕要鎖住，免得連按兩次');
+            same(p, '重畫之後打的字還在', w.section.querySelector('#ask-question').value, '測試問題');
+            w.html();
+          });
+        });
+
+        add('a_bad_form_writes_nothing_and_keeps_what_was_typed', function (p) {
+          var w = world();
+          return w.ctl.load().then(function () {
+            w.set('ask-stop', '90'); w.set('ask-question', '打到一半的問題');
+            w.calls.length = 0;
+            return w.ctl.send();
+          }).then(function () {
+            same(p, '沒有任何呼叫', w.calls, []);
+            same(p, '沒有排讀取', w.timers.length, 0);
+            has(p, '原因', w.section.querySelector('#ask-msg').textContent, '沒有送出：停損價與目標價要嘛兩個都填、要嘛兩個都不填');
+            same(p, '打的字還在', [w.section.querySelector('#ask-stop').value, w.section.querySelector('#ask-question').value], ['90', '打到一半的問題']);
+            if (w.section.querySelector('#ask-job')) p.push('沒送出不該有進度');
+            w.html();
+          });
+        });
+
+        add('a_public_repo_or_a_failed_write_is_said_and_nothing_is_polled', function (p) {
+          var a = world({ publicRepo: true }), b = world({ failSave: true });
+          return a.ctl.load().then(function () { a.calls.length = 0; return a.ctl.send(); })
+            .then(function () { return b.ctl.load(); }).then(function () { b.calls.length = 0; return b.ctl.send(); })
+            .then(function () {
+              same(p, '倉庫不是私人的：停在確認，不寫', a.names(), ['testConnection']);
+              has(p, '公開倉庫的訊息', a.section.querySelector('#ask-job').textContent, '沒有送出：假的：這個倉庫是公開的');
+              has(p, '寫入失敗的訊息', b.section.querySelector('#ask-job').textContent, '沒有送出：假的寫入錯誤');
+              same(p, '都不排讀取', [a.timers.length, b.timers.length], [0, 0]);
+              if (a.section.querySelector('#ask-send').disabled) p.push('失敗之後要可以再送');
+              a.html(); b.html();
+            });
+        });
+
+        add('polling_shows_the_report_when_it_arrives_and_then_stops', function (p) {
+          var w = world();
+          return w.ctl.load().then(function () { return w.ctl.send(); }).then(function () {
+            w.calls.length = 0;
+            return w.timers.shift().fn();                                      // 第一次讀：還沒有
+          }).then(function () {
+            same(p, '第一次讀', w.names(), ['loadFile ai/reports/' + ID + '.json']);
+            has(p, '讀過幾次寫在畫面上', w.section.querySelector('#ask-job').textContent, '已經讀了 1 次');
+            same(p, '再排一次', w.timers.length, 1);
+            w.files['ai/reports/' + ID + '.json'] = report();
+            var idx = index();
+            idx.reports.unshift({ id: ID, status: 'done', statusText: '完成', requestedAt: '2026-01-30T08:00:00.000Z', targetLabel: '測試甲', brainLabel: '測試大腦乙' });
+            w.files['ai/index.json'] = idx;
+            w.calls.length = 0;
+            return w.timers.shift().fn();                                      // 第二次讀：有了
+          }).then(function () {
+            same(p, '讀到之後再讀一次清單', w.names(), ['loadFile ai/reports/' + ID + '.json', 'loadFile ai/index.json']);
+            same(p, '不再排讀取', w.timers.length, 0);
+            if (w.section.querySelector('#ask-job')) p.push('有結果之後進度那一塊要收掉');
+            has(p, '報告', w.section.querySelector('#ask-report').textContent, '測試甲，假的內容。');
+            same(p, '清單多了這一筆', w.section.querySelectorAll('#ask-history .ask-open').length, 2);
+            if (w.section.querySelector('#ask-send').disabled) p.push('有結果之後要可以再送');
+            w.html();
+          });
+        });
+
+        add('a_failed_read_is_counted_and_tried_again', function (p) {
+          var fail = true;
+          var w = world({ failLoad: function (path) { return fail && path.indexOf('ai/reports/') === 0; } });
+          return w.ctl.load().then(function () { return w.ctl.send(); }).then(function () { return w.timers.shift().fn(); }).then(function () {
+            has(p, '讀取失敗寫在畫面上', w.section.querySelector('#ask-job').textContent, '這一次讀取失敗（假的讀取錯誤），下一次再讀');
+            same(p, '還會再讀', w.timers.length, 1);
+            w.html();
+          });
+        });
+
+        add('polling_gives_up_after_the_limit_and_says_where_to_look', function (p) {
+          var w = world();
+          return w.ctl.load().then(function () { return w.ctl.send(); }).then(function () {
+            var step = Promise.resolve(), runs = 0;
+            function once() { var t = w.timers.shift(); if (!t) return; runs++; return t.fn(); }
+            for (var i = 0; i < A.POLL_MAX + 5; i++) step = step.then(once);
+            return step.then(function () {
+              same(p, '一共讀了幾次', runs, A.POLL_MAX);
+              same(p, '狀態', w.section.querySelector('#ask-job').getAttribute('data-status'), 'timeout');
+              has(p, '說明', w.section.querySelector('#ask-job').textContent, '等太久了，這一頁不再自動讀：讀了 ' + A.POLL_MAX + ' 次還沒有結果');
+              has(p, '去哪裡看', w.section.querySelector('#ask-job').textContent, '請到私人倉庫的 Actions 看 ai-analyze 這一次有沒有跑');
+              same(p, '不再排讀取', w.timers.length, 0);
+              if (w.section.querySelector('#ask-send').disabled) p.push('等太久之後要可以再送');
+              w.html();
+            });
+          });
+        });
+
+        add('report_text_is_escaped_and_only_headings_and_bullets_are_formatted', function (p) {
+          var d = document.createElement('div');
+          d.innerHTML = A.renderReportText('## 小標<i>x</i>\n第一段 <b>不是粗體</b>\n\n- 一 <img src=x onerror="window.__hit=1">\n- 二\n<script>window.__hit=2<\/script>\n# 不是小標\n-不是條列');
+          document.getElementById('mount').appendChild(d);
+          same(p, '小標', Array.prototype.map.call(d.querySelectorAll('h4'), function (x) { return x.textContent; }), ['小標<i>x</i>']);
+          same(p, '條列', Array.prototype.map.call(d.querySelectorAll('li'), function (x) { return x.textContent; }), ['一 <img src=x onerror="window.__hit=1">', '二']);
+          same(p, '段落', Array.prototype.map.call(d.querySelectorAll('p'), function (x) { return x.textContent; }),
+               ['第一段 <b>不是粗體</b>', '<script>window.__hit=2<\/script>', '# 不是小標', '-不是條列']);
+          same(p, '沒有任何別的元素', d.querySelectorAll('i, b, img, script').length, 0);
+          same(p, '沒有東西被執行', window.__hit, undefined);
+          same(p, '空的報告', A.renderReportText(null), '');
+        });
+
+        add('every_outcome_is_shown_as_what_it_is', function (p) {
+          function draw(rep) { var d = document.createElement('div'); d.innerHTML = A.renderReport(rep); document.getElementById('mount').appendChild(d); drawn.push(d.innerHTML); return d; }
+          var done = draw(report());
+          if (done.querySelector('#ask-reason')) p.push('完成的報告不該有紅字原因');
+          has(p, '標題', done.querySelector('h3').textContent, '測試甲');
+          has(p, '大腦與用量', done.textContent, '大腦：測試大腦乙');
+          has(p, '用量', done.textContent, '這一次用量：輸入 1,000、輸出 2,000 token；這個月第 3 次（上限 30）');
+          has(p, '問題', done.textContent, '你的問題：測試問題');
+          has(p, '日誌讀了哪些檔', done.textContent, '日誌讀了這幾個檔：journal/decisions.md');
+          same(p, '頁尾一字不差', done.querySelector('#ask-footer').textContent, FOOTER);
+          hasNot(p, '模型代號不進畫面', done.innerHTML, 'fake-model');
+          var dates = Array.prototype.map.call(done.querySelectorAll('.date'), function (x) { return x.textContent; });
+          same(p, '每個日期欄都有值', dates.filter(function (x) { return !/[0-9]{4}-[0-9]{2}-[0-9]{2}/.test(x); }), []);
+          has(p, '資料時間', done.querySelector('#ask-dates').textContent, '行情日期 2026-01-30');
+          var cases = [['truncated', '回答被截斷', '回答寫到輸出上限就停了'], ['refused', 'Claude 沒有回答', '結束原因是拒答'],
+                       ['failed', '失敗', '呼叫 Claude API 失敗：假的'], ['rejected', '沒有送出', '到了設定的每月上限']];
+          cases.forEach(function (c) {
+            var d = draw(report({ status: c[0], statusText: c[1], reason: c[2], report: c[0] === 'truncated' ? '## 這次看的是什麼\n寫到一半' : undefined, usage: c[0] === 'rejected' ? undefined : report().usage }));
+            var r = d.querySelector('#ask-reason');
+            if (!r || r.className !== 'warn') { p.push(c[0] + '：沒有紅字原因'); return; }
+            same(p, c[0] + ' 的原因', r.textContent, c[1] + '：' + c[2]);
+            same(p, c[0] + ' 有沒有報告文字', !!d.querySelector('#ask-report-text'), c[0] === 'truncated');
+            same(p, c[0] + ' 的頁尾', d.querySelector('#ask-footer').textContent, FOOTER);
+          });
+          var flagged = draw(report({ flaggedWords: [BANNED[3]], missingSections: ['要考慮的點', '不確定與資料不足'] }));
+          has(p, '擋字照樣顯示並標出', flagged.querySelector('#ask-flagged').textContent, '出現了規則不准用的字眼：' + BANNED[3]);
+          has(p, '少的段落', flagged.querySelector('#ask-missing').textContent, '這份報告少了這幾段：要考慮的點、不確定與資料不足');
+          if (!flagged.querySelector('#ask-report-text')) p.push('有擋字的報告還是要顯示');
+          same(p, '沒有原因時也不留白', draw(report({ status: 'failed', statusText: '失敗', reason: '' })).querySelector('#ask-reason').textContent, '失敗：沒有說明原因');
+          has(p, '讀不到', A.renderReport(null), '讀不到這一份結果');
+        });
+
+        add('risk_reward_is_shown_with_its_label_or_its_reason', function (p) {
+          function draw(rr) { var d = document.createElement('div'); d.innerHTML = A.renderReport(report({ riskReward: rr })); drawn.push(d.innerHTML); return d.querySelector('#ask-rr'); }
+          if (draw(null)) p.push('沒有輸入價位就不該有這一行');
+          var ok = draw({ label: '使用者輸入', stopPrice: 90, targetPrice: 130, price: 100, priceDate: '2026-01-30', upPct: 30, downPct: 10, ratio: 3 });
+          same(p, '有比值', ok.textContent, '風險報酬比（程式算的；兩個價位是你輸入的，標籤：使用者輸入）：3。現價 100（2026-01-30）到目標價 130 是 +30%，到停損價 90 是 −10%。');
+          var no = draw({ label: '使用者輸入', stopPrice: 110, targetPrice: 130, price: 100, priceDate: '2026-01-30', reason: '不適用：停損價要低於現價、目標價要高於現價，才有這個比值' });
+          same(p, '沒有比值', no.textContent, '風險報酬比（程式算的；兩個價位是你輸入的，標籤：使用者輸入）：不適用：停損價要低於現價、目標價要高於現價，才有這個比值（停損價 110、目標價 130）');
+        });
+
+        add('history_lists_reports_and_opens_one_on_click', function (p) {
+          var w = world();
+          w.files['ai/reports/20260129-010203-zzz999.json'] = report({ id: '20260129-010203-zzz999', report: '## 事實\n舊的那一份' });
+          return w.ctl.load().then(function () {
+            var rows = w.section.querySelectorAll('#ask-history tbody tr');
+            same(p, '兩列', rows.length, 2);
+            same(p, '第一列', rows[0].textContent, '2026-01-29T01:02:03.000Z測試甲測試大腦甲完成看報告');
+            same(p, '編號不像樣的那一列沒有按鈕', rows[1].querySelectorAll('button').length, 0);
+            w.calls.length = 0;
+            return w.ctl.open('20260129-010203-zzz999');
+          }).then(function () {
+            same(p, '只讀那一檔', w.names(), ['loadFile ai/reports/20260129-010203-zzz999.json']);
+            has(p, '顯示出來', w.section.querySelector('#ask-report').textContent, '舊的那一份');
+            w.calls.length = 0;
+            return w.ctl.open('../../portfolio');
+          }).then(function () {
+            same(p, '編號不像樣就不讀', w.calls, []);
+            w.html();
+          });
+        });
+
+        add('the_key_is_never_asked_for_and_never_drawn', function (p) {
+          var w = world();
+          return w.ctl.load().then(function () { return w.ctl.send(); }).then(function () { return w.timers.shift().fn(); }).then(function () {
+            same(p, '沒有人去拿金鑰', w.calls.filter(function (c) { return c[0] === 'getPat'; }).length, 0);
+            hasNot(p, '金鑰不進畫面', document.getElementById('mount').innerHTML, FAKE_KEY);
+            hasNot(p, '金鑰不進要求檔', JSON.stringify(w.files), FAKE_KEY);
+          });
+        });
+
+        add('ids_sort_by_time_and_the_month_is_taipei_time', function (p) {
+          same(p, '編號', A.newId(NOW, 'abc123'), ID);
+          if (!/^[0-9]{8}-[0-9]{6}-[a-z0-9]{6}$/.test(A.newId())) p.push('自己產生的編號格式不對：' + A.newId());
+          if (A.newId(NOW) === A.newId(NOW)) p.push('同一秒的兩個編號不該一樣');
+          same(p, '台北的月份（UTC 1/31 17:00 已經是 2 月）', A.monthKey(new Date(Date.UTC(2026, 0, 31, 17, 0, 0))), '2026-02');
+          same(p, '台北的月份（UTC 1/31 15:00 還是 1 月）', A.monthKey(new Date(Date.UTC(2026, 0, 31, 15, 0, 0))), '2026-01');
+        });
+
+        add('no_trading_words_and_no_counting_anywhere', function (p) {
+          /* 放在最後：前面每一題畫出來的東西都收在 drawn 裡。頁尾那一句固定聲明是唯一的例外；故意塞進去測「標出來」的那個字也先拿掉。 */
+          if (drawn.length < 15) p.push('收到的畫面太少：' + drawn.length);
+          var all = drawn.join('\n').split(FOOTER).join('').split('出現了規則不准用的字眼：' + BANNED[3]).join('');
+          BANNED.forEach(function (wd) { if (all.indexOf(wd) >= 0) p.push('畫面上出現：' + wd); });
+          if (COUNTING.test(all)) p.push('畫面上有計數');
+        });
+      }
+
+      chain.then(function () {
+        document.getElementById('result').textContent = JSON.stringify({ loaded: loaded, total: results.length, results: results });
+      });
+    })();
+  </script>
+</body>
+</html>

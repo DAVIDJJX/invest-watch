@@ -51,6 +51,9 @@ CORE_FILES = [
     "scripts/backfill_nav.py", "scripts/test_backfill_nav.py", "scripts/test_premium_year.html", "scripts/test_premium_year_js.py",
     # G8B：台銀黃金的國際換算估算與停止硬打
     "scripts/test_gold_estimate.py",
+    # AI1：請 Claude 分析——純計算的程式、分析頁那一段、兩份私人倉庫用的範本，以及它們的測試
+    "scripts/ai_report.py", "scripts/test_ai_report.py", "js/ask.js", "scripts/test_ask.html", "scripts/test_ask_js.py",
+    "docs/ai-workflow.example.yml", "docs/ai-config.example.json",
 ]
 # js/app.js 是分析系列之前就有的檔，A1-7 才納入掃描。它沒有任何豁免：條塊卡上說明「比存摺貴」跟哪個牌價比的那個詞，
 # 驗收時裁決改成台銀牌價欄位的寫法（本行＋賣＋出價），不為它開豁免——豁免清單不可以開始累積。
