@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-22T15:31:25+08:00",
+ "generatedAt": "2026-12-23T15:31:15+08:00",
  "slot": "review",
  "method": {
   "returns": "週報酬＝該週完成週棒收盤 ÷ 前一週 − 1；相鄰兩根中間缺週（休市）的報酬跨週照算",
@@ -8,7 +8,8 @@
   "currentDrawdown": "最後一根完成週棒距整段歷史高點的跌幅",
   "correlation": "皮爾森相關，週報酬、ISO 週對齊、成對可用（每一對各自取兩邊都有的最近 156 週），重疊不到 100 週寫資料不足",
   "weekDate": "週棒的日期是該週第一個交易日（Yahoo）或該週最後一個營業日（匯率）；對齊一律用 ISO 週，Yahoo 標星期日的週棒算隔天開始的那一週",
-  "trend": "趨勢（trend）：日線（data/history，排除盤中的暫定點）最近 200 個收盤的簡單平均，現價（最後一個收盤）相對它高或低幾 %；12 個月報酬＝最後一個收盤相對 252 個交易日前的收盤，價格報酬、不含息。只描述狀態，這裡沒有任何判斷。"
+  "trend": "趨勢（trend）：日線（data/history，排除盤中的暫定點）最近 200 個收盤的簡單平均，現價（最後一個收盤）相對它高或低幾 %；12 個月報酬＝最後一個收盤相對 252 個交易日前的收盤，價格報酬、不含息。只描述狀態，這裡沒有任何判斷。",
+  "fundamentals": "財報（fundamentals）：本益比、股價淨值比、殖利率各自在近 5 年／近 10 年的百分位＝視窗裡比現在低的日子佔幾 %（跟現在一樣的不算）；估值的狀態只看本益比的 10 年百分位——低於 20%＝本益比偏低、高於 80%＝本益比偏高、其餘＝中間，都是跟它自己的過去比。EPS 推算＝季營收 × 淨利率 ÷ 股數，是照規則算的，不是任何來源給的數字，一律標「推算」。"
  },
  "labels": {
   "估算": "由公式或不同時點的資料推算出來的值，不是任何來源直接給的數字",
@@ -1580,36 +1581,36 @@
   "gold_twd": {
    "maDays": 200,
    "retDays": 252,
-   "days": 299,
-   "through": "2026-12-22",
-   "ma200": 4478.52422,
-   "dist200Pct": -13.5111,
+   "days": 300,
+   "through": "2026-12-23",
+   "ma200": 4471.012352,
+   "dist200Pct": -13.5099,
    "above": false,
-   "ret12mPct": -9.7638,
-   "from200": "2026-03-02",
-   "from12": "2025-12-04",
+   "ret12mPct": -9.7806,
+   "from200": "2026-03-03",
+   "from12": "2025-12-05",
    "label": "國際換算估算",
    "series": "estimate",
    "seriesId": "gold_twd_est",
    "botThrough": "2026-10-28",
-   "seriesNote": "台銀 2026-10-28 之後沒有新牌告（落後 39 個交易日），趨勢改用國際換算估算的序列算；估算＝國際金價換算，不是台銀牌告"
+   "seriesNote": "台銀 2026-10-28 之後沒有新牌告（落後 40 個交易日），趨勢改用國際換算估算的序列算；估算＝國際金價換算，不是台銀牌告"
   },
   "gold_cny": {
    "maDays": 200,
    "retDays": 252,
-   "days": 299,
-   "through": "2026-12-22",
-   "ma200": 943.986011,
-   "dist200Pct": -17.0621,
+   "days": 300,
+   "through": "2026-12-23",
+   "ma200": 942.029956,
+   "dist200Pct": -17.0825,
    "above": false,
-   "ret12mPct": -18.9127,
-   "from200": "2026-03-02",
-   "from12": "2025-12-04",
+   "ret12mPct": -19.2549,
+   "from200": "2026-03-03",
+   "from12": "2025-12-05",
    "label": "國際換算估算",
    "series": "estimate",
    "seriesId": "gold_cny_est",
    "botThrough": "2026-10-28",
-   "seriesNote": "台銀 2026-10-28 之後沒有新牌告（落後 39 個交易日），趨勢改用國際換算估算的序列算；估算＝國際金價換算，不是台銀牌告"
+   "seriesNote": "台銀 2026-10-28 之後沒有新牌告（落後 40 個交易日），趨勢改用國際換算估算的序列算；估算＝國際金價換算，不是台銀牌告"
   },
   "gold_bar": {
    "maDays": 200,
@@ -1628,145 +1629,615 @@
   "gold_intl": {
    "maDays": 200,
    "retDays": 252,
-   "days": 327,
-   "through": "2026-12-21",
-   "ma200": 4267.63849,
-   "dist200Pct": -14.803,
+   "days": 328,
+   "through": "2026-12-22",
+   "ma200": 4263.793491,
+   "dist200Pct": -15.3969,
    "above": false,
-   "ret12mPct": -18.4904,
-   "from200": "2026-03-26",
-   "from12": "2026-01-08",
+   "ret12mPct": -19.8538,
+   "from200": "2026-03-27",
+   "from12": "2026-01-09",
    "label": "單一來源"
   },
   "twii": {
    "maDays": 200,
    "retDays": 252,
-   "days": 324,
-   "through": "2026-12-22",
-   "ma200": 42530.360853,
-   "dist200Pct": -9.0826,
+   "days": 325,
+   "through": "2026-12-23",
+   "ma200": 42548.807206,
+   "dist200Pct": -12.4038,
    "above": false,
-   "ret12mPct": 38.7576,
-   "from200": "2026-03-12",
-   "from12": "2025-12-15",
+   "ret12mPct": 35.3509,
+   "from200": "2026-03-13",
+   "from12": "2025-12-16",
    "label": "單一來源"
   },
   "tw2330": {
    "maDays": 200,
    "retDays": 252,
-   "days": 321,
-   "through": "2026-12-22",
-   "ma200": 2270.0,
-   "dist200Pct": -5.5066,
+   "days": 322,
+   "through": "2026-12-23",
+   "ma200": 2271.275,
+   "dist200Pct": -9.0819,
    "above": false,
-   "ret12mPct": 42.5249,
-   "from200": "2026-03-09",
-   "from12": "2025-12-10",
+   "ret12mPct": 40.4762,
+   "from200": "2026-03-10",
+   "from12": "2025-12-11",
    "label": "單一來源"
   },
   "tw00646": {
    "maDays": 200,
    "retDays": 252,
-   "days": 322,
-   "through": "2026-12-22",
-   "ma200": 74.5825,
-   "dist200Pct": 2.7721,
+   "days": 323,
+   "through": "2026-12-23",
+   "ma200": 74.62475,
+   "dist200Pct": 2.1779,
    "above": true,
-   "ret12mPct": 14.6597,
-   "from200": "2026-03-10",
-   "from12": "2025-12-11",
+   "ret12mPct": 12.7959,
+   "from200": "2026-03-11",
+   "from12": "2025-12-12",
    "label": "單一來源"
   },
   "tw00679b": {
    "maDays": 200,
    "retDays": 252,
-   "days": 322,
-   "through": "2026-12-22",
-   "ma200": 26.424925,
-   "dist200Pct": -0.2835,
+   "days": 323,
+   "through": "2026-12-23",
+   "ma200": 26.417025,
+   "dist200Pct": -0.5566,
    "above": false,
-   "ret12mPct": -3.2673,
-   "from200": "2026-03-10",
-   "from12": "2025-12-11",
+   "ret12mPct": -2.9194,
+   "from200": "2026-03-11",
+   "from12": "2025-12-12",
    "label": "單一來源"
   },
   "nvda": {
    "maDays": 200,
    "retDays": 252,
-   "days": 330,
-   "through": "2026-12-21",
-   "ma200": 198.74795,
-   "dist200Pct": -28.8345,
+   "days": 331,
+   "through": "2026-12-22",
+   "ma200": 198.50935,
+   "dist200Pct": -32.0284,
    "above": false,
-   "ret12mPct": -18.778,
-   "from200": "2026-03-09",
-   "from12": "2025-12-18",
+   "ret12mPct": -25.4489,
+   "from200": "2026-03-10",
+   "from12": "2025-12-19",
    "label": "單一來源"
   },
   "gspc": {
    "maDays": 200,
    "retDays": 252,
-   "days": 330,
-   "through": "2026-12-21",
-   "ma200": 7382.460214,
-   "dist200Pct": -0.4511,
+   "days": 331,
+   "through": "2026-12-22",
+   "ma200": 7385.070614,
+   "dist200Pct": -0.9072,
    "above": false,
-   "ret12mPct": 8.4785,
-   "from200": "2026-03-09",
-   "from12": "2025-12-18",
+   "ret12mPct": 7.0754,
+   "from200": "2026-03-10",
+   "from12": "2025-12-19",
    "label": "單一來源"
   },
   "btc": {
    "maDays": 200,
    "retDays": 252,
    "days": 399,
-   "through": "2026-12-21",
-   "ma200": 68715.88123,
-   "dist200Pct": -34.5358,
+   "through": "2026-12-22",
+   "ma200": 68651.185488,
+   "dist200Pct": -30.1053,
    "above": false,
-   "ret12mPct": -39.6059,
-   "from200": "2026-06-05",
-   "from12": "2026-04-13",
+   "ret12mPct": -35.3162,
+   "from200": "2026-06-06",
+   "from12": "2026-04-14",
    "label": "單一來源"
   },
   "wti": {
    "maDays": 200,
    "retDays": 252,
-   "days": 343,
-   "through": "2026-12-21",
-   "ma200": 89.5758,
-   "dist200Pct": -8.5244,
+   "days": 344,
+   "through": "2026-12-22",
+   "ma200": 89.4993,
+   "dist200Pct": -5.7646,
    "above": false,
-   "ret12mPct": 38.5995,
-   "from200": "2026-03-27",
-   "from12": "2026-01-09",
+   "ret12mPct": 41.7479,
+   "from200": "2026-03-30",
+   "from12": "2026-01-12",
    "label": "單一來源"
   },
   "fx_usd": {
    "maDays": 200,
    "retDays": 252,
    "days": 400,
-   "through": "2026-12-21",
-   "ma200": 32.109425,
-   "dist200Pct": 3.0694,
+   "through": "2026-12-22",
+   "ma200": 32.1166,
+   "dist200Pct": 3.2955,
    "above": true,
-   "ret12mPct": 5.9379,
-   "from200": "2026-03-05",
-   "from12": "2025-12-10",
+   "ret12mPct": 5.9735,
+   "from200": "2026-03-06",
+   "from12": "2025-12-11",
    "label": "單一來源"
   },
   "fx_cny": {
    "maDays": 200,
    "retDays": 252,
    "days": 400,
-   "through": "2026-12-21",
-   "ma200": 4.769295,
-   "dist200Pct": 3.7051,
+   "through": "2026-12-22",
+   "ma200": 4.771005,
+   "dist200Pct": 3.9613,
    "above": true,
-   "ret12mPct": 11.3212,
-   "from200": "2026-03-05",
-   "from12": "2025-12-10",
+   "ret12mPct": 11.3856,
+   "from200": "2026-03-06",
+   "from12": "2025-12-11",
    "label": "單一來源"
+  }
+ },
+ "fundamentals": {
+  "label": "單一來源",
+  "forecastLabel": "推算",
+  "source": "FinMind（TaiwanStockPER、TaiwanStockFinancialStatements、TaiwanStockMonthRevenue、TaiwanStockBalanceSheet）",
+  "netIncomeLabels": {
+   "direct": "來源直接給",
+   "checked": "本期淨利，EPS 核對過"
+  },
+  "thresholds": {
+   "window": "10y",
+   "windowYears": 10,
+   "lowPct": 20.0,
+   "highPct": 80.0
+  },
+  "method": {
+   "percentile": "百分位＝視窗（近 5 年／近 10 年，到最新一筆為止）裡比現在低的日子佔幾 %；跟現在一樣的不算；來源寫 0 或空白的日子不算",
+   "state": "估值的狀態只看本益比的 10 年百分位：低於 20%＝本益比偏低、高於 80%＝本益比偏高、其餘＝中間；都是跟它自己的過去比",
+   "ttm": "近四季 EPS＝最近 4 季單季 EPS 相加；ROE＝近四季歸屬母公司淨利 ÷ 期初與期末權益（資產負債表的歸屬於母公司業主之權益）的平均",
+   "netIncome": "每一季的歸屬母公司淨利都標出是哪一種：「來源直接給」＝來源的綜合損益表直接有那一列；「本期淨利，EPS 核對過」＝來源沒有那一列，用的是本期淨利（含非控制權益），而且除以那一季的股數之後跟公布的 EPS 差不超過 5%。ROE 與推算用的淨利率各自寫明用到的那幾季是哪一種",
+   "revenue": "月營收的月份照來源的 revenue_year／revenue_month（來源的 date 欄是次月 1 日，不是所屬月份）；年增率＝跟去年同月比",
+   "forecast": "下一季營收＝已公布月份的實際值＋還沒公布的月份用已公布的最近 3 個月平均代入；淨利率取最近 4 季的最低／平均／最高；EPS＝營收 × 淨利率 ÷ 股數（股本 ÷ 10）；全年＝已公布各季的 EPS＋還沒公布各季的推算",
+   "forecastLog": "每一季的實際 EPS 公布之後，把公布前最後一次推算的區間與實際值記一筆；只增不改"
+  },
+  "notes": [
+   "本益比、股價淨值比、殖利率是來源每天算好的值；經 FinMind 取得，15:30 那一輪拿到的通常是前一個交易日的，資料日期照來源寫。",
+   "標「推算」的數字是照上面的規則算出來的，不是任何來源給的；區間只反映過去 4 季淨利率的高低，不代表實際結果會落在裡面。",
+   "這裡只有事實與標明的推算，沒有任何判斷。",
+   "歸屬母公司淨利：來源的綜合損益表直接有「淨利（淨損）歸屬於母公司業主」那一列就用它；沒有的話用「本期淨利（淨損）」（含非控制權益），而且只在它除以那一季的股數之後，跟公布的 EPS 差不超過 5% 時才用，對不上就寫資料不足。綜合損益表裡 type 叫 EquityAttributableToOwnersOfParent 的那一項是「綜合損益總額歸屬於母公司業主」（含其他綜合損益），不拿來算任何獲利數字。"
+  ],
+  "assets": {
+   "gold_twd": {
+    "status": "notApplicable",
+    "reason": "這一類標的沒有財報（本益比、EPS 這些數字只有個股才有）"
+   },
+   "gold_cny": {
+    "status": "notApplicable",
+    "reason": "這一類標的沒有財報（本益比、EPS 這些數字只有個股才有）"
+   },
+   "gold_bar": {
+    "status": "notApplicable",
+    "reason": "這一類標的沒有財報（本益比、EPS 這些數字只有個股才有）"
+   },
+   "gold_intl": {
+    "status": "notApplicable",
+    "reason": "這一類標的沒有財報（本益比、EPS 這些數字只有個股才有）"
+   },
+   "twii": {
+    "status": "notApplicable",
+    "reason": "這一類標的沒有財報（本益比、EPS 這些數字只有個股才有）"
+   },
+   "tw2330": {
+    "status": "ok",
+    "symbol": "2330",
+    "label": "單一來源",
+    "valuation": {
+     "date": "2026-12-22",
+     "per": {
+      "value": 21.83,
+      "date": "2026-12-22",
+      "label": "單一來源",
+      "windows": {
+       "5y": {
+        "pct": 45.7,
+        "years": 5,
+        "n": 1211,
+        "from": "2021-12-23",
+        "through": "2026-12-22"
+       },
+       "10y": {
+        "pct": 52.8,
+        "years": 10,
+        "n": 2435,
+        "from": "2016-12-23",
+        "through": "2026-12-22"
+       }
+      }
+     },
+     "pbr": {
+      "value": 7.95,
+      "date": "2026-12-22",
+      "label": "單一來源",
+      "windows": {
+       "5y": {
+        "pct": 77.7,
+        "years": 5,
+        "n": 1211,
+        "from": "2021-12-23",
+        "through": "2026-12-22"
+       },
+       "10y": {
+        "pct": 84.4,
+        "years": 10,
+        "n": 2435,
+        "from": "2016-12-23",
+        "through": "2026-12-22"
+       }
+      }
+     },
+     "dividendYield": {
+      "value": 1.03,
+      "date": "2026-12-22",
+      "label": "單一來源",
+      "windows": {
+       "5y": {
+        "pct": 14.6,
+        "years": 5,
+        "n": 1211,
+        "from": "2021-12-23",
+        "through": "2026-12-22"
+       },
+       "10y": {
+        "pct": 7.3,
+        "years": 10,
+        "n": 2435,
+        "from": "2016-12-23",
+        "through": "2026-12-22"
+       }
+      }
+     }
+    },
+    "state": {
+     "key": "mid",
+     "pct": 52.8,
+     "window": "10y"
+    },
+    "quarters": [
+     {
+      "q": "2024Q4",
+      "date": "2024-12-31",
+      "eps": 14.45,
+      "revenue": 868461178000,
+      "netIncomeParent": 374679727000,
+      "marginPct": 43.14,
+      "netIncomeSource": "direct"
+     },
+     {
+      "q": "2025Q1",
+      "date": "2025-03-31",
+      "eps": 13.95,
+      "revenue": 839253664000,
+      "netIncomeParent": 361564128000,
+      "marginPct": 43.08,
+      "netIncomeSource": "direct"
+     },
+     {
+      "q": "2025Q2",
+      "date": "2025-06-30",
+      "eps": 15.36,
+      "revenue": 933791869000,
+      "netIncomeParent": 398273102000,
+      "marginPct": 42.65,
+      "netIncomeSource": "direct"
+     },
+     {
+      "q": "2025Q3",
+      "date": "2025-09-30",
+      "eps": 17.44,
+      "revenue": 989918318000,
+      "netIncomeParent": 452301407000,
+      "marginPct": 45.69,
+      "netIncomeSource": "direct"
+     },
+     {
+      "q": "2025Q4",
+      "date": "2025-12-31",
+      "eps": 19.51,
+      "revenue": 1046090421000,
+      "netIncomeParent": 505743990000,
+      "marginPct": 48.35,
+      "netIncomeSource": "direct"
+     },
+     {
+      "q": "2026Q1",
+      "date": "2026-03-31",
+      "eps": 22.08,
+      "revenue": 1134103440000,
+      "netIncomeParent": 572479752000,
+      "marginPct": 50.48,
+      "netIncomeSource": "direct"
+     },
+     {
+      "q": "2026Q2",
+      "date": "2026-06-30",
+      "eps": 27.25,
+      "revenue": 1270380250000,
+      "netIncomeParent": 706561938000,
+      "marginPct": 55.62,
+      "netIncomeSource": "direct"
+     },
+     {
+      "q": "2026Q3",
+      "date": "2026-09-30",
+      "eps": 29.43,
+      "revenue": 1494243284000,
+      "netIncomeParent": 763064422000,
+      "marginPct": 51.07,
+      "netIncomeSource": "direct"
+     }
+    ],
+    "ttm": {
+     "eps": 98.27,
+     "roePct": 42.48,
+     "label": "單一來源",
+     "quarters": [
+      "2025Q4",
+      "2026Q1",
+      "2026Q2",
+      "2026Q3"
+     ],
+     "through": "2026-09-30",
+     "equityFrom": "2025-09-30",
+     "equityThrough": "2026-09-30",
+     "netIncomeSources": [
+      {
+       "q": "2025Q4",
+       "source": "direct"
+      },
+      {
+       "q": "2026Q1",
+       "source": "direct"
+      },
+      {
+       "q": "2026Q2",
+       "source": "direct"
+      },
+      {
+       "q": "2026Q3",
+       "source": "direct"
+      }
+     ]
+    },
+    "revenue": {
+     "months": [
+      {
+       "month": "2025-11",
+       "revenue": 343613802000,
+       "yoyPct": 24.47
+      },
+      {
+       "month": "2025-12",
+       "revenue": 335003568000,
+       "yoyPct": 20.43
+      },
+      {
+       "month": "2026-01",
+       "revenue": 401255128000,
+       "yoyPct": 36.81
+      },
+      {
+       "month": "2026-02",
+       "revenue": 317656613000,
+       "yoyPct": 22.17,
+       "created": "2026-04-21"
+      },
+      {
+       "month": "2026-03",
+       "revenue": 415191699000,
+       "yoyPct": 45.19,
+       "created": "2026-04-21"
+      },
+      {
+       "month": "2026-04",
+       "revenue": 410725118000,
+       "yoyPct": 17.5,
+       "created": "2026-05-08"
+      },
+      {
+       "month": "2026-05",
+       "revenue": 416975163000,
+       "yoyPct": 30.09,
+       "created": "2026-06-10"
+      },
+      {
+       "month": "2026-06",
+       "revenue": 442679969000,
+       "yoyPct": 67.87,
+       "created": "2026-07-13"
+      },
+      {
+       "month": "2026-07",
+       "revenue": 467580548000,
+       "yoyPct": 44.69,
+       "created": "2026-08-10"
+      },
+      {
+       "month": "2026-08",
+       "revenue": 514805337000,
+       "yoyPct": 53.32,
+       "created": "2026-09-10"
+      },
+      {
+       "month": "2026-09",
+       "revenue": 511857399000,
+       "yoyPct": 54.65,
+       "created": "2026-10-08"
+      },
+      {
+       "month": "2026-10",
+       "revenue": 586890319000,
+       "yoyPct": 59.71,
+       "created": "2026-11-10"
+      },
+      {
+       "month": "2026-11",
+       "revenue": 561906541000,
+       "yoyPct": 63.53,
+       "created": "2026-12-10"
+      }
+     ],
+     "through": "2026-11",
+     "label": "單一來源"
+    },
+    "forecast": {
+     "label": "推算",
+     "madeOn": "2026-12-23",
+     "basis": {
+      "statementsThrough": "2026Q3",
+      "revenueThrough": "2026-11",
+      "fillMonths": [
+       "2026-09",
+       "2026-10",
+       "2026-11"
+      ],
+      "fillRevenue": 553551419667,
+      "margins": [
+       {
+        "q": "2025Q4",
+        "pct": 48.35
+       },
+       {
+        "q": "2026Q1",
+        "pct": 50.48
+       },
+       {
+        "q": "2026Q2",
+        "pct": 55.62
+       },
+       {
+        "q": "2026Q3",
+        "pct": 51.07
+       }
+      ],
+      "netIncomeSources": [
+       {
+        "q": "2025Q4",
+        "source": "direct"
+       },
+       {
+        "q": "2026Q1",
+        "source": "direct"
+       },
+       {
+        "q": "2026Q2",
+        "source": "direct"
+       },
+       {
+        "q": "2026Q3",
+        "source": "direct"
+       }
+      ],
+      "marginLowPct": 48.35,
+      "marginMidPct": 51.38,
+      "marginHighPct": 55.62,
+      "shareCount": 25932365000,
+      "shareDate": "2026-09-30",
+      "parValue": 10.0,
+      "impliedEps": 29.43,
+      "reportedEps": 29.43
+     },
+     "nextQuarter": {
+      "q": "2026Q4",
+      "months": [
+       {
+        "month": "2026-10",
+        "revenue": 586890319000,
+        "kind": "已公布"
+       },
+       {
+        "month": "2026-11",
+        "revenue": 561906541000,
+        "kind": "已公布"
+       },
+       {
+        "month": "2026-12",
+        "revenue": 553551419667,
+        "kind": "代入"
+       }
+      ],
+      "monthsActual": 2,
+      "revenue": 1702348279667,
+      "epsLow": 31.74,
+      "epsMid": 33.73,
+      "epsHigh": 36.51
+     },
+     "fullYear": {
+      "year": 2026,
+      "actual": [
+       {
+        "q": "2026Q1",
+        "eps": 22.08
+       },
+       {
+        "q": "2026Q2",
+        "eps": 27.25
+       },
+       {
+        "q": "2026Q3",
+        "eps": 29.43
+       }
+      ],
+      "forecast": [
+       {
+        "q": "2026Q4",
+        "monthsActual": 2,
+        "epsLow": 31.74,
+        "epsMid": 33.73,
+        "epsHigh": 36.51
+       }
+      ],
+      "monthsActual": 11,
+      "epsLow": 110.5,
+      "epsMid": 112.49,
+      "epsHigh": 115.27
+     }
+    },
+    "pendingForecasts": {
+     "2026Q4": {
+      "madeOn": "2026-12-23",
+      "monthsActual": 2,
+      "epsLow": 31.74,
+      "epsMid": 33.73,
+      "epsHigh": 36.51
+     }
+    },
+    "forecastLog": []
+   },
+   "tw00646": {
+    "status": "notApplicable",
+    "reason": "這一類標的沒有財報（本益比、EPS 這些數字只有個股才有）"
+   },
+   "tw00679b": {
+    "status": "notApplicable",
+    "reason": "這一類標的沒有財報（本益比、EPS 這些數字只有個股才有）"
+   },
+   "nvda": {
+    "status": "noSource",
+    "reason": "未接來源（這一版只有台股財報）"
+   },
+   "gspc": {
+    "status": "notApplicable",
+    "reason": "這一類標的沒有財報（本益比、EPS 這些數字只有個股才有）"
+   },
+   "btc": {
+    "status": "notApplicable",
+    "reason": "這一類標的沒有財報（本益比、EPS 這些數字只有個股才有）"
+   },
+   "wti": {
+    "status": "notApplicable",
+    "reason": "這一類標的沒有財報（本益比、EPS 這些數字只有個股才有）"
+   },
+   "fx_usd": {
+    "status": "notApplicable",
+    "reason": "這一類標的沒有財報（本益比、EPS 這些數字只有個股才有）"
+   },
+   "fx_cny": {
+    "status": "notApplicable",
+    "reason": "這一類標的沒有財報（本益比、EPS 這些數字只有個股才有）"
+   }
   }
  }
 }
