@@ -730,5 +730,425 @@
    "-k",
    "test_the_caller_talks_to_one_fixed_host_whatever_the_environment_says"
   ]
+ },
+ {
+  "id": "F-AI1-62",
+  "desc": "分析檔不在時當成空的內容繼續走（讀不到檔跟其他兩種狀態混在一起）",
+  "file": "scripts/ai_report.py",
+  "old": "        return {}, no_data(STATE_UNREAD, \"%s 這個檔不在，這一輪拿不到裡面的數字\" % rel)",
+  "new": "        return {}, None",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_a_missing_cost_file_is_said_as_unreadable_not_as_empty"
+  ]
+ },
+ {
+  "id": "F-AI1-63",
+  "desc": "分析檔的內容不是物件時不大聲失敗",
+  "file": "scripts/ai_report.py",
+  "old": "    if not isinstance(j, dict):\n        raise ReportError(\"%s 的內容不是一個物件\" % rel)",
+  "new": "    if False:\n        raise ReportError(\"%s 的內容不是一個物件\" % rel)",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_an_analysis_file_that_is_not_an_object_fails_loudly"
+  ]
+ },
+ {
+  "id": "F-AI1-64",
+  "desc": "沒有數字的原因不以狀態詞開頭",
+  "file": "scripts/ai_report.py",
+  "old": "    return {\"noData\": state, \"reason\": \"%s：%s\" % (state, why)}",
+  "new": "    return {\"noData\": state, \"reason\": why}",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_every_reason_sent_starts_with_exactly_one_of_the_three_words"
+  ]
+ },
+ {
+  "id": "F-AI1-65",
+  "desc": "「暫時讀不到」跟「資料不足」用同一個詞",
+  "file": "scripts/ai_report.py",
+  "old": "STATE_UNREAD = \"暫時讀不到\"",
+  "new": "STATE_UNREAD = \"資料不足\"",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_the_same_asset_gets_three_different_answers_in_the_three_situations"
+  ]
+ },
+ {
+  "id": "F-AI1-66",
+  "desc": "成本檔不在時，黃金存摺的價差寫成資料不足",
+  "file": "scripts/ai_report.py",
+  "old": "            out[name] = gone.get(\"cost.json\") or cost_section(cost.get(name), name)",
+  "new": "            out[name] = cost_section(cost.get(name), name)",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_a_gold_section_that_is_not_there_or_failed_this_round_is_insufficient"
+  ]
+ },
+ {
+  "id": "F-AI1-67",
+  "desc": "這一輪沒算出來的那一段（只剩原因）原樣送出，不寫是哪一種狀態",
+  "file": "scripts/ai_report.py",
+  "old": "    if isinstance(sec, dict) and sec.get(\"reason\") and not sec.get(\"latest\"):",
+  "new": "    if False:",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_a_gold_section_that_is_not_there_or_failed_this_round_is_insufficient"
+  ]
+ },
+ {
+  "id": "F-AI1-68",
+  "desc": "成本檔不在時，ETF 的折溢價與追蹤差寫成資料不足",
+  "file": "scripts/ai_report.py",
+  "old": "            out[\"premium\"] = out[\"trackingDifference\"] = gone[\"cost.json\"]",
+  "new": "            out[\"premium\"] = out[\"trackingDifference\"] = no_data(STATE_SHORT, \"這一檔還沒有接折溢價的資料\")",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_a_missing_cost_file_is_said_as_unreadable_not_as_empty"
+  ]
+ },
+ {
+  "id": "F-AI1-69",
+  "desc": "ETF 還沒有接折溢價時寫成不適用",
+  "file": "scripts/ai_report.py",
+  "old": "else no_data(STATE_SHORT, \"這一檔還沒有接折溢價的資料\")",
+  "new": "else no_data(STATE_NA, \"這一檔還沒有接折溢價的資料\")",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_cost_that_should_be_there_but_is_not_yet_is_said_as_insufficient"
+  ]
+ },
+ {
+  "id": "F-AI1-70",
+  "desc": "成本檔裡別的標的的追蹤差拿來給這個標的",
+  "file": "scripts/ai_report.py",
+  "old": "            if isinstance(td, dict) and td.get(\"asset\") == aid:",
+  "new": "            if isinstance(td, dict):",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_listed_asset_numbers_come_from_the_public_files"
+  ]
+ },
+ {
+  "id": "F-AI1-71",
+  "desc": "追蹤差這一輪沒算出來時，不給算的那一檔寫原因",
+  "file": "scripts/ai_report.py",
+  "old": "            elif aid == COST_TRACKING_ASSET:",
+  "new": "            elif False:",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_the_tracking_asset_gets_its_own_section_or_the_reason_it_failed"
+  ]
+ },
+ {
+  "id": "F-AI1-72",
+  "desc": "換匯檔不在時，匯率的價差寫成資料不足",
+  "file": "scripts/ai_report.py",
+  "old": "        out[\"fxSpread\"] = gone.get(\"fx.json\") or (",
+  "new": "        out[\"fxSpread\"] = (",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_fx_cost_is_the_spot_spread_in_the_fx_file"
+  ]
+ },
+ {
+  "id": "F-AI1-73",
+  "desc": "這一類本來就沒有動態成本，卻寫成資料不足",
+  "file": "scripts/ai_report.py",
+  "old": "        out[\"dynamic\"] = no_data(STATE_NA, COST_NOT_APPLICABLE.get(cls, COST_NOT_APPLICABLE_DEFAULT))",
+  "new": "        out[\"dynamic\"] = no_data(STATE_SHORT, COST_NOT_APPLICABLE.get(cls, COST_NOT_APPLICABLE_DEFAULT))",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_cost_that_this_class_never_has_is_said_as_not_applicable"
+  ]
+ },
+ {
+  "id": "F-AI1-74",
+  "desc": "每一類不適用的原因都用同一句",
+  "file": "scripts/ai_report.py",
+  "old": "COST_NOT_APPLICABLE.get(cls, COST_NOT_APPLICABLE_DEFAULT))",
+  "new": "COST_NOT_APPLICABLE_DEFAULT)",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_each_not_applicable_class_gets_its_own_reason"
+  ]
+ },
+ {
+  "id": "F-AI1-75",
+  "desc": "不知道是哪一類、風險檔又不在時，寫成資料不足",
+  "file": "scripts/ai_report.py",
+  "old": "    elif gone.get(\"risk.json\") or gone.get(\"cost.json\"):",
+  "new": "    elif False:",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_an_asset_of_unknown_class_is_never_called_not_applicable"
+  ]
+ },
+ {
+  "id": "F-AI1-76",
+  "desc": "不知道是哪一類的標的，成本寫成不適用",
+  "file": "scripts/ai_report.py",
+  "old": "        out[\"dynamic\"] = no_data(STATE_SHORT, \"分析檔裡還沒有這個標的，不知道它是哪一類\")",
+  "new": "        out[\"dynamic\"] = no_data(STATE_NA, \"分析檔裡還沒有這個標的，不知道它是哪一類\")",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_an_asset_of_unknown_class_is_never_called_not_applicable"
+  ]
+ },
+ {
+  "id": "F-AI1-77",
+  "desc": "靜態費用表不在時寫成不適用",
+  "file": "scripts/ai_report.py",
+  "old": "        out[\"staticCosts\"] = gone[\"static-costs.json\"]",
+  "new": "        out[\"staticCosts\"] = no_data(STATE_NA, COST_STATIC_NOT_APPLICABLE)",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_a_missing_cost_file_is_said_as_unreadable_not_as_empty"
+  ]
+ },
+ {
+  "id": "F-AI1-78",
+  "desc": "股票與 ETF 該有的固定費用還沒收，卻寫成不適用",
+  "file": "scripts/ai_report.py",
+  "old": "    elif cls in COST_SECURITY_CLASSES or typ == \"twse_stock\":",
+  "new": "    elif False:",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_cost_that_should_be_there_but_is_not_yet_is_said_as_insufficient"
+  ]
+ },
+ {
+  "id": "F-AI1-79",
+  "desc": "這一類本來就沒有固定費用，卻寫成資料不足",
+  "file": "scripts/ai_report.py",
+  "old": "        out[\"staticCosts\"] = no_data(STATE_NA, COST_STATIC_NOT_APPLICABLE)",
+  "new": "        out[\"staticCosts\"] = no_data(STATE_SHORT, COST_STATIC_NOT_APPLICABLE)",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_cost_that_this_class_never_has_is_said_as_not_applicable"
+  ]
+ },
+ {
+  "id": "F-AI1-80",
+  "desc": "data/latest.json 不在時說成清單上沒有這個標的",
+  "file": "scripts/ai_report.py",
+  "old": "    if not isinstance(latest, dict):\n        raise Reject(\"暫時讀不到 data/latest.json",
+  "new": "    latest = latest or {}\n    if False:\n        raise Reject(\"暫時讀不到 data/latest.json",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_a_missing_latest_file_is_not_the_same_as_not_on_the_list"
+  ]
+ },
+ {
+  "id": "F-AI1-81",
+  "desc": "狀態檔不在時照樣送出一筆空的狀態",
+  "file": "scripts/ai_report.py",
+  "old": "        \"analysisStatus\": dict(gone[\"status.json\"] if gone.get(\"status.json\") else",
+  "new": "        \"analysisStatus\": dict(gone[\"status.json\"] if False else",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_a_missing_status_file_is_said_and_the_note_stays"
+  ]
+ },
+ {
+  "id": "F-AI1-82",
+  "desc": "風險檔不在時，風險寫成資料不足",
+  "file": "scripts/ai_report.py",
+  "old": "        \"risk\": risk_gone or entry or no_data(",
+  "new": "        \"risk\": entry or no_data(",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_a_missing_risk_file_is_unreadable_for_every_piece_that_lives_in_it"
+  ]
+ },
+ {
+  "id": "F-AI1-83",
+  "desc": "風險檔不在時，趨勢寫成資料不足",
+  "file": "scripts/ai_report.py",
+  "old": "        \"trend\": risk_gone or trend_fact(",
+  "new": "        \"trend\": trend_fact(",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_a_missing_risk_file_is_unreadable_for_every_piece_that_lives_in_it"
+  ]
+ },
+ {
+  "id": "F-AI1-84",
+  "desc": "風險檔不在時，財報寫成資料不足",
+  "file": "scripts/ai_report.py",
+  "old": "        \"fundamentals\": risk_gone or fundamentals_fact(",
+  "new": "        \"fundamentals\": fundamentals_fact(",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_a_missing_risk_file_is_unreadable_for_every_piece_that_lives_in_it"
+  ]
+ },
+ {
+  "id": "F-AI1-85",
+  "desc": "風險檔不在時，相關寫成資料不足",
+  "file": "scripts/ai_report.py",
+  "old": "        \"correlation\": risk_gone or correlation_rows(",
+  "new": "        \"correlation\": correlation_rows(",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_a_missing_risk_file_is_unreadable_for_every_piece_that_lives_in_it"
+  ]
+ },
+ {
+  "id": "F-AI1-86",
+  "desc": "日線檔讀不到的趨勢寫成資料不足",
+  "file": "scripts/ai_report.py",
+  "old": "        return no_data(STATE_UNREAD, sanitize(str(t[\"error\"])))",
+  "new": "        return no_data(STATE_SHORT, sanitize(str(t[\"error\"])))",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_trend_error_is_unreadable_and_trend_reason_is_insufficient"
+  ]
+ },
+ {
+  "id": "F-AI1-87",
+  "desc": "算不出來的趨勢原樣送出，不寫是哪一種狀態",
+  "file": "scripts/ai_report.py",
+  "old": "    if not ok:\n        return no_data(STATE_SHORT, sanitize(str(t.get(\"reason\")",
+  "new": "    if False:\n        return no_data(STATE_SHORT, sanitize(str(t.get(\"reason\")",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_trend_error_is_unreadable_and_trend_reason_is_insufficient"
+  ]
+ },
+ {
+  "id": "F-AI1-88",
+  "desc": "不是個股的財報寫成資料不足",
+  "file": "scripts/ai_report.py",
+  "old": "        return no_data(STATE_NA, why or VALUATION_NOT_APPLICABLE)",
+  "new": "        return no_data(STATE_SHORT, why or VALUATION_NOT_APPLICABLE)",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_fundamentals_status_is_put_into_the_three_words"
+  ]
+ },
+ {
+  "id": "F-AI1-89",
+  "desc": "個股沒有財報來源寫成暫時讀不到",
+  "file": "scripts/ai_report.py",
+  "old": "        return no_data(STATE_SHORT, why or \"這一版沒有這個標的的財報來源\")",
+  "new": "        return no_data(STATE_UNREAD, why or \"這一版沒有這個標的的財報來源\")",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_fundamentals_status_is_put_into_the_three_words"
+  ]
+ },
+ {
+  "id": "F-AI1-90",
+  "desc": "這一輪抓不到的財報寫成資料不足",
+  "file": "scripts/ai_report.py",
+  "old": "    return no_data(STATE_UNREAD, \"這一輪抓不到這個標的的財報\"",
+  "new": "    return no_data(STATE_SHORT, \"這一輪抓不到這個標的的財報\"",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_fundamentals_status_is_put_into_the_three_words"
+  ]
+ },
+ {
+  "id": "F-AI1-91",
+  "desc": "分析檔還沒有財報這一塊時，不是個股的也寫成資料不足",
+  "file": "scripts/ai_report.py",
+  "old": "        if cls or typ in NOT_STOCK_TYPES:\n            return no_data(STATE_NA, VALUATION_NOT_APPLICABLE)",
+  "new": "        if False:\n            return no_data(STATE_NA, VALUATION_NOT_APPLICABLE)",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_fundamentals_without_the_block_goes_by_the_class"
+  ]
+ },
+ {
+  "id": "F-AI1-92",
+  "desc": "換匯檔不在時，匯率的位置寫成資料不足",
+  "file": "scripts/ai_report.py",
+  "old": "        facts[\"fxPosition\"] = gone.get(\"fx.json\") or no_data(",
+  "new": "        facts[\"fxPosition\"] = no_data(",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_fx_cost_is_the_spot_spread_in_the_fx_file"
+  ]
+ },
+ {
+  "id": "F-AI1-93",
+  "desc": "不是匯率的標的，匯率位置寫成資料不足",
+  "file": "scripts/ai_report.py",
+  "old": "        facts[\"fxPosition\"] = no_data(STATE_NA, ",
+  "new": "        facts[\"fxPosition\"] = no_data(STATE_SHORT, ",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_fx_position_is_not_applicable_outside_fx"
+  ]
+ },
+ {
+  "id": "F-AI1-94",
+  "desc": "拆解檔不在時，拆解寫成資料不足",
+  "file": "scripts/ai_report.py",
+  "old": "        facts[\"decompose\"] = gone.get(\"decompose.json\") or (",
+  "new": "        facts[\"decompose\"] = (",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_a_missing_decompose_file_matters_only_to_the_assets_it_covers"
+  ]
+ },
+ {
+  "id": "F-AI1-95",
+  "desc": "不在拆解範圍的標的，拆解寫成資料不足",
+  "file": "scripts/ai_report.py",
+  "old": "        facts[\"decompose\"] = no_data(STATE_NA, ",
+  "new": "        facts[\"decompose\"] = no_data(STATE_SHORT, ",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_an_asset_outside_the_decomposition_is_not_applicable_even_when_the_file_is_gone"
+  ]
+ },
+ {
+  "id": "F-AI1-96",
+  "desc": "系統提示不再要求三種狀態分開說",
+  "file": "scripts/ai_report.py",
+  "old": "三種不要混成一句，不補數字、不猜。",
+  "new": "不補數字、不猜。",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_the_rules_say_what_the_report_must_never_do"
+  ]
  }
 ]
