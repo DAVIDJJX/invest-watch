@@ -622,5 +622,113 @@
    "-k",
    "test_printed_lines_end_in_a_plain_newline_on_every_system"
   ]
+ },
+ {
+  "id": "F-AI1-53",
+  "desc": "範本讀待處理清單之前不更新到最新的 main",
+  "file": "docs/ai-workflow.example.yml",
+  "old": "          git -C \"$PRIV\" pull -q --ff-only origin main || {",
+  "new": "          true || {",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_the_queue_is_read_from_the_latest_main_not_from_the_commit_that_triggered_the_run"
+  ]
+ },
+ {
+  "id": "F-AI1-54",
+  "desc": "範本取出私人倉庫時不指定 main（拿到的是觸發這一次的那個 commit）",
+  "file": "docs/ai-workflow.example.yml",
+  "old": "          ref: main                            #",
+  "new": "          #",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_the_queue_is_read_from_the_latest_main_not_from_the_commit_that_triggered_the_run"
+  ]
+ },
+ {
+  "id": "F-AI1-55",
+  "desc": "這一次試算失敗也照樣用今天稍早的結果",
+  "file": "scripts/ai_report.py",
+  "old": "    if code != 0:",
+  "new": "    if False:",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_a_failed_rerun_does_not_fall_back_to_an_earlier_result_of_the_same_day"
+  ]
+ },
+ {
+  "id": "F-AI1-56",
+  "desc": "沒有這一次的結束碼也當成成功",
+  "file": "scripts/ai_report.py",
+  "old": "    except (IOError, OSError):\n        return None",
+  "new": "    except (IOError, OSError):\n        return 0",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_no_exit_code_from_this_run_means_no_call"
+  ]
+ },
+ {
+  "id": "F-AI1-57",
+  "desc": "不看狀態檔是不是這一次成功產生了這一份",
+  "file": "scripts/ai_report.py",
+  "old": "    if st.get(\"ok\") is not True or rel not in (st.get(\"produced\") or []):",
+  "new": "    if False:",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_the_status_file_must_say_this_run_produced_this_result"
+  ]
+ },
+ {
+  "id": "F-AI1-58",
+  "desc": "試算結果的類別跟要求不一樣也用",
+  "file": "scripts/ai_report.py",
+  "old": "    if result.get(\"assetClass\") != target[\"assetClass\"]:",
+  "new": "    if False:",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_a_result_for_another_class_is_not_used_for_this_request"
+  ]
+ },
+ {
+  "id": "F-AI1-59",
+  "desc": "試算結果的費用率跟要求不一樣也用",
+  "file": "scripts/ai_report.py",
+  "old": "    if not same_expense_ratio(target[\"expenseRatio\"], (result.get(\"expenseRatio\") or {}).get(\"pct\")):",
+  "new": "    if False:",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_a_result_for_another_expense_ratio_is_not_used_for_this_request"
+  ]
+ },
+ {
+  "id": "F-AI1-60",
+  "desc": "範本把試算的失敗吞掉、不交給 prepare",
+  "file": "docs/ai-workflow.example.yml",
+  "old": "--out \"$PRIV/adhoc\" || RC=$?",
+  "new": "--out \"$PRIV/adhoc\" || true",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_the_template_hands_this_runs_adhoc_exit_code_to_prepare"
+  ]
+ },
+ {
+  "id": "F-AI1-61",
+  "desc": "範本裡呼叫 API 的程式不把主機寫死（環境變數可以改掉）",
+  "file": "docs/ai-workflow.example.yml",
+  "old": "anthropic.Anthropic(base_url=API_BASE_URL)",
+  "new": "anthropic.Anthropic()",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_the_caller_talks_to_one_fixed_host_whatever_the_environment_says"
+  ]
  }
 ]

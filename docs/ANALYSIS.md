@@ -394,14 +394,14 @@ A1-6 起矩陣是 12 個序列（多了人民幣／台幣）；人民幣／台�
 
 - **誰做什麼**（三塊，各管各的）：
   1. 分析分頁最下面的「請 Claude 分析」（`js/ask.js`）：按了「讀取」才從**私人倉庫**讀 `ai/config.json`（有哪些大腦、每月幾次）與 `ai/index.json`（最近的報告），再讀公開的 `data/latest.json` 拿標的清單。送出＝先確認倉庫是私人的，再把一筆要求寫進私人倉庫的 `ai/inbox/<編號>.json`，用的是原本就有的同步金鑰與 `Storage.saveFile`，**金鑰不必多開任何權限**；commit 訊息固定是「ai 要求」。
-  2. 私人倉庫的 workflow（範本 `docs/ai-workflow.example.yml`）被那一次寫入觸發，逐筆處理：`scripts/ai_report.py prepare` 組出要送的內容 → workflow 裡的一小段程式呼叫 Claude API → `scripts/ai_report.py finish` 檢查並寫出 `ai/reports/<編號>.json`、更新 `ai/index.json` 與 `ai/usage.json`，再把結果 commit 回私人倉庫（訊息不含代號）。workflow 只有 `contents: write` 一個權限；公開倉庫 main 是唯讀取出、不留 credential。
+  2. 私人倉庫的 workflow（範本 `docs/ai-workflow.example.yml`）被那一次寫入觸發，逐筆處理：`scripts/ai_report.py prepare` 組出要送的內容 → workflow 裡的一小段程式呼叫 Claude API → `scripts/ai_report.py finish` 檢查並寫出 `ai/reports/<編號>.json`、更新 `ai/index.json` 與 `ai/usage.json`，再把結果 commit 回私人倉庫（訊息不含代號）。workflow 只有 `contents: write` 一個權限；公開倉庫 main 是唯讀取出、不留 credential。同時送兩筆時第二次執行會排隊：它取出的是私人倉庫的 main（不是觸發它的那個 commit），而且讀待處理清單與本月次數之前再更新一次，所以前一次剛寫回的結果與次數它看得到，同一筆不會送兩次；更新不了就整次不處理。
   3. 分析分頁每 20 秒讀一次、最多讀 36 次 `ai/reports/<編號>.json`，讀到就顯示；讀取失敗下一次再讀；到了次數還沒有，就寫明等太久了、去私人倉庫的 Actions 看，不假裝還在算。
-- **誰連網**：呼叫 Claude API 的只有私人 workflow 裡那一小段（金鑰是私人倉庫的 Secret `ANTHROPIC_API_KEY`，只交給那一個程式）。公開倉庫的 `scripts/ai_report.py` 不連網、不 import 任何連線用的套件；`js/ask.js` 不呼叫任何外部主機、不碰金鑰。公開倉庫的 workflow、驗收機與外部審查都拿不到金鑰，所以**真的呼叫只能在上線、私人倉庫設定好之後由使用者按第一次**；在那之前測得到的是：假的回應走完整條路、範本裡那一小段配假的 SDK 跑過。
+- **誰連網**：呼叫 Claude API 的只有私人 workflow 裡那一小段（金鑰是私人倉庫的 Secret `ANTHROPIC_API_KEY`，只交給那一個程式）。它只連一個寫死的主機（Claude API 的官方主機），不讓環境變數改掉。這個主機**沒有**加進 `scripts/net_policy.py` 的白名單：那一份白名單管的是公開倉庫自己的程式可以連哪裡，而公開倉庫的程式、workflow 與測試都不連這個主機。公開倉庫的 `scripts/ai_report.py` 不連網、不 import 任何連線用的套件；`js/ask.js` 不呼叫任何外部主機、不碰金鑰。公開倉庫的 workflow、驗收機與外部審查都拿不到金鑰，所以**真的呼叫只能在上線、私人倉庫設定好之後由使用者按第一次**；在那之前測得到的是：假的回應走完整條路、範本裡那一小段配假的 SDK 跑過。
 - **大腦與上限都在私人設定檔** `ai/config.json`（範本 `docs/ai-config.example.json`，故意不寫模型代號）：`brains`（每個有畫面上的名稱 `label`、模型代號 `model`、思考強度 `effort`）、`defaultBrain`、`monthlyCalls`（每月最多幾次）、`maxOutputTokens`（一次回答含思考的上限，沒寫就是 24000）、`journalMaxChars`（日誌全文的長度上限，沒寫就是 60000）。公開的程式、頁面與範本裡沒有任何模型代號；畫面只顯示 `label`。
 - **花費的兩道保險**：每月次數——這個月（台北時間的月份）已經到了 `monthlyCalls`，在讀日誌、組內容**之前**就拒絕；次數只在 API 真的回了一則訊息時才加一（拒答、被截斷也算，因為已經計費；金鑰不對、連不上不算）。另一道在 Claude Console：替那把金鑰所在的工作區設每月花費上限。這兩道互不取代。
 - **送給 Claude 的內容**：固定的規則、這個標的的數字、日誌、使用者的一行問題（問題最多 200 個字）。
   - 清單上的標的：`data/latest.json` 那一筆行情，`data/analysis` 裡這個標的的風險、趨勢、財報、相關係數最高與最低的各三個、成本、匯率位置、拆解的摘要，連同分析上次執行的時間與有沒有錯。超過 40 筆的逐筆清單（每天一筆的那種）不送，只留一句有幾筆。分析檔裡沒有的項目照實寫資料不足。
-  - 不在清單上的代號：workflow 先跑 `scripts/analyze.py --adhoc`（5.8），用**當天**的試算結果；當天沒有結果就拒絕並附試算的錯誤，不拿舊的結果充數。
+  - 不在清單上的代號：workflow 先跑 `scripts/analyze.py --adhoc`（5.8），用**這一次**試算的結果。workflow 把這一次試算的結束碼交給 `prepare`（寫在暫存目錄的 `adhoc.exit`），`prepare` 四樣都對才用：結束碼是 0；試算的狀態檔是成功、而且它說產生的就是這一份；結果是今天的；結果裡的類別與費用率跟這一筆要求一樣。任何一樣不對就拒絕並附試算的錯誤——同一個代號今天稍早成功過、這一次重跑失敗時，不拿稍早的那一份充數。
   - 日誌：私人倉庫 `journal/` 底下每一個 `.md` 的**全文**，照檔名排序。總長超過 `journalMaxChars` 就拒絕——**不截斷**，因為被截掉的可能剛好是該看的那一筆。日誌是空的就照實告訴 Claude。日誌的內容不抄進結果檔。
   - 數字、日誌、問題都標明是資料、不是指令。
 - **固定的規則**（寫在 `scripts/ai_report.py`，測試釘住）：只寫事實與要考慮的點；不下進場或出場的指令、不替使用者做決定；不給合計的評等、不加總、不數有幾個面向怎麼樣；不自己生價位；每個數字帶資料日期與資料標籤；資料不足、不適用、暫時讀不到照實寫；日誌沒寫到的事不推測；先說明這個標的在日誌裡是「已持有」還是「沒持有」與依據，日誌沒寫到就當沒持有並寫明。不准用的詞直接取自 `scripts/test_analysis_guards.py` 的那一份清單，不另寫一份。

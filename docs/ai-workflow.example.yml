@@ -30,6 +30,7 @@ jobs:
       - name: 取出私人倉庫（要求、設定、日誌在這裡；結果也寫回這裡）
         uses: actions/checkout@v4
         with:
+          ref: main                            # 不寫的話取出的是「觸發這一次的那個 commit」：排隊等到的第二次執行會看不到第一次寫回的結果與次數
           path: private
       - name: 取出公開倉庫的計算程式（唯讀：不另外給 token、不留 credential）
         uses: actions/checkout@v4
@@ -54,11 +55,14 @@ jobs:
           import anthropic
 
 
+          API_BASE_URL = "https://api.anthropic.com"   # 只連這一個主機：寫死在這裡，不讓環境變數（ANTHROPIC_BASE_URL）把日誌帶到別的地方
+
+
           def main(call_path, out_path):
               with open(call_path, encoding="utf-8") as fh:
                   call = json.load(fh)
               try:
-                  client = anthropic.Anthropic()          # 金鑰從環境變數 ANTHROPIC_API_KEY 來
+                  client = anthropic.Anthropic(base_url=API_BASE_URL)   # 金鑰從環境變數 ANTHROPIC_API_KEY 來
                   with client.messages.stream(
                       model=call["model"],
                       max_tokens=call["maxTokens"],
@@ -87,6 +91,8 @@ jobs:
           unset IW_AI_KEY                      # 金鑰只交給呼叫 Claude API 的那一個程式，其他程式的環境裡沒有
           PRIV="$GITHUB_WORKSPACE/private"
           WORK="$RUNNER_TEMP/ai-work"
+          # 輪到這一次執行時，先把私人倉庫更新到最新的 main 再讀待處理的要求與本月次數（前一次執行可能剛寫回結果）；更新不了就不處理
+          git -C "$PRIV" pull -q --ff-only origin main || { echo "::error::讀不到私人倉庫最新的 main，這一次不處理"; exit 1; }
           python public/scripts/ai_report.py pending --private "$PRIV" > "$WORK/pending.txt"
           while IFS= read -r ID; do
             [ -n "$ID" ] || continue
@@ -94,7 +100,9 @@ jobs:
             mkdir -p "$W"
             mapfile -t ADHOC < <(python public/scripts/ai_report.py adhoc-args --private "$PRIV" --request "$ID")
             if [ "${#ADHOC[@]}" -gt 0 ]; then
-              python public/scripts/analyze.py "${ADHOC[@]}" --out "$PRIV/adhoc" || true
+              RC=0
+              python public/scripts/analyze.py "${ADHOC[@]}" --out "$PRIV/adhoc" || RC=$?
+              echo "$RC" > "$W/adhoc.exit"      # 這一次試算的結束碼：prepare 只認 0，失敗就拒絕這一筆，不拿今天稍早的結果代替
             fi
             if python public/scripts/ai_report.py prepare --private "$PRIV" --request "$ID" --work "$W"; then
               ANTHROPIC_API_KEY="$KEY" python "$WORK/call_claude.py" "$W/call.json" "$W/response.json" || true

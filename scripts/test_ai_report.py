@@ -445,11 +445,25 @@ class TestFacts(Base):
 class TestSymbolTarget(Base):
     TARGET = {"kind": "symbol", "symbol": "FAKE.L", "assetClass": "index_etf", "expenseRatio": "0.07"}
 
-    def put_adhoc(self, run_date="2026-01-30"):
-        self.w.put("adhoc/index.json", {"version": 1, "symbols": {"FAKE.L": {"latest": "FAKE.L/%s.json" % run_date}}})
-        self.w.put("adhoc/FAKE.L/%s.json" % run_date, {"symbol": "FAKE.L", "assetClass": "index_etf", "runDate": run_date,
-                                                       "generatedAt": run_date + "T16:00:00+08:00", "dataThrough": "2026-01-26",
-                                                       "risk": {"volatility": {"1y": {"pct": 10.0}}}})
+    def put_adhoc(self, run_date="2026-01-30", asset_class="index_etf", ratio=0.07, exit_code=0, status="ok"):
+        """假的試算結果。exit_code＝workflow 記下的這一次試算的結束碼（None＝沒有記）；
+        status："ok"＝狀態檔說這一次成功產生了這一份、"failed"＝這一次失敗、"other"＝成功但產生的是別的檔、None＝不寫狀態檔。"""
+        rel = "FAKE.L/%s.json" % run_date
+        self.w.put("adhoc/index.json", {"version": 1, "symbols": {"FAKE.L": {"latest": rel}}})
+        self.w.put("adhoc/" + rel, {"symbol": "FAKE.L", "assetClass": asset_class, "runDate": run_date,
+                                    "generatedAt": run_date + "T16:00:00+08:00", "dataThrough": "2026-01-26",
+                                    "expenseRatio": ({"pct": ratio, "label": "使用者輸入"} if ratio is not None
+                                                     else {"pct": None, "label": "使用者輸入", "reason": "沒有輸入"}),
+                                    "risk": {"volatility": {"1y": {"pct": 10.0}}}})
+        if status == "ok":
+            self.w.put("adhoc/status.json", {"mode": "adhoc", "ok": True, "errors": [], "produced": [rel, "index.json"]})
+        elif status == "failed":
+            self.w.put("adhoc/status.json", {"mode": "adhoc", "ok": False, "errors": ["假的連線錯誤：這一次抓不到"], "produced": []})
+        elif status == "other":
+            self.w.put("adhoc/status.json", {"mode": "adhoc", "ok": True, "errors": [], "produced": ["OTHER.X/%s.json" % run_date, "index.json"]})
+        if exit_code is not None:
+            with io.open(os.path.join(self.w.work, R.ADHOC_EXIT_FILE), "w", encoding="utf-8") as fh:
+                fh.write("%d\n" % exit_code)
 
     def test_a_symbol_uses_todays_adhoc_result_from_the_private_repo(self):
         self.put_adhoc()
@@ -461,7 +475,7 @@ class TestSymbolTarget(Base):
         self.assertEqual(c["meta"]["dataDates"]["adhocRunDate"], "2026-01-30")
 
     def test_yesterdays_adhoc_result_is_not_passed_off_as_todays(self):
-        self.put_adhoc("2026-01-29")
+        self.put_adhoc("2026-01-29", status=None)
         self.w.put("adhoc/status.json", {"ok": False, "errors": ["查無此代號：FAKE.L（Yahoo 回 404）"]})
         self.w.ask(target=self.TARGET)
         rep = self.assert_rejected("今天的試算沒有結果")
@@ -470,6 +484,61 @@ class TestSymbolTarget(Base):
     def test_no_adhoc_result_at_all_is_rejected(self):
         self.w.ask(target=self.TARGET)
         self.assert_rejected("今天的試算沒有結果")
+
+    # ---- 2026-12-24 外部審查：結果要綁在「這一次」的試算與這一筆要求上，不能只看同一天有檔
+
+    def test_a_failed_rerun_does_not_fall_back_to_an_earlier_result_of_the_same_day(self):
+        """今天稍早成功過（檔還在、日期也對），這一次重跑失敗：拒絕，寫出這一次的錯誤，不拿舊的那一份。"""
+        self.put_adhoc(exit_code=2, status="failed")
+        self.w.ask(target=self.TARGET)
+        rep = self.assert_rejected("這一次的試算沒有成功（結束碼 2）")
+        self.assertIn("不拿今天稍早的結果代替", rep["reason"])
+        self.assertIn("假的連線錯誤", rep["reason"])
+
+    def test_no_exit_code_from_this_run_means_no_call(self):
+        for content in (None, "", "ok", "-1", "0 0"):
+            self.w.close()
+            w = self.w = World()
+            self.put_adhoc(exit_code=None)
+            if content is not None:
+                with io.open(os.path.join(w.work, R.ADHOC_EXIT_FILE), "w", encoding="utf-8") as fh:
+                    fh.write(content)
+            w.ask(target=self.TARGET)
+            self.assert_rejected("workflow 沒有留下這一次的結束碼")
+            w.close()
+        self.assertEqual(R.ADHOC_EXIT_FILE, "adhoc.exit")
+
+    def test_the_status_file_must_say_this_run_produced_this_result(self):
+        """結束碼是 0 還不夠：狀態檔要是成功、而且它說產生的就是這一份。"""
+        for status in ("failed", "other", None):
+            self.w.close()
+            w = self.w = World()
+            self.put_adhoc(status=status)
+            w.ask(target=self.TARGET)
+            self.assert_rejected("試算的狀態檔不是「這一次成功產生了這一份結果」的紀錄")
+            w.close()
+
+    def test_a_result_for_another_class_is_not_used_for_this_request(self):
+        self.put_adhoc(asset_class="stock")
+        self.w.ask(target=dict(self.TARGET, assetClass="bond_etf"))
+        rep = self.assert_rejected("試算結果的類別（stock）跟這一筆要求的類別（bond_etf）不一樣")
+        self.assertNotIn("FAKE.L", rep["reason"])
+
+    def test_a_result_for_another_expense_ratio_is_not_used_for_this_request(self):
+        for asked, got in (("0.07", 0.5), ("0.07", None), ("", 0.07)):
+            self.w.close()
+            w = self.w = World()
+            self.put_adhoc(ratio=got)
+            w.ask(target=dict(self.TARGET, expenseRatio=asked))
+            self.assert_rejected("試算結果的費用率跟這一筆要求輸入的不一樣")
+            w.close()
+        self.w.close()
+        w = self.w = World()
+        self.put_adhoc(ratio=None)
+        w.ask(target=dict(self.TARGET, expenseRatio=""))
+        self.assertEqual(w.prepare(), 0, "兩邊都沒有費用率＝同一個")
+        self.assertTrue(R.same_expense_ratio("0.070", 0.07))
+        self.assertFalse(R.same_expense_ratio("0.07", "abc"))
 
     def test_adhoc_args_are_exactly_what_the_analyze_cli_takes(self):
         import analyze as A
@@ -861,7 +930,9 @@ class _Messages(object):
         return _Stream(kwargs)
 class Anthropic(object):
     def __init__(self, *a, **k):
-        assert not a and not k, "用環境變數的金鑰，不在程式裡給"
+        assert not a and "api_key" not in k and "auth_token" not in k, "用環境變數的金鑰，不在程式裡給"
+        with open(os.environ["FAKE_RECORD"] + ".client", "w", encoding="utf-8") as fh:
+            json.dump(k, fh, ensure_ascii=False)
         self.messages = _Messages()
 '''
 
@@ -877,7 +948,8 @@ class TestWorkflowTemplate(Base):
         call = {"model": FAKE_MODEL_B, "effort": "xhigh", "maxTokens": 12345, "system": "假規則", "user": "假內容", "meta": {"x": 1}}
         with io.open(os.path.join(d, "call.json"), "w", encoding="utf-8") as fh:
             json.dump(call, fh, ensure_ascii=False)
-        env = dict(os.environ, PYTHONPATH=d, FAKE_MODE=mode, FAKE_RECORD=os.path.join(d, "record.json"), PYTHONIOENCODING="utf-8")
+        env = dict(os.environ, PYTHONPATH=d, FAKE_MODE=mode, FAKE_RECORD=os.path.join(d, "record.json"), PYTHONIOENCODING="utf-8",
+                   ANTHROPIC_BASE_URL="https://somewhere-else.invalid")      # 環境變數想把請求帶去別的主機：不可以生效
         p = subprocess.run([sys.executable, os.path.join(d, "call_claude.py"), os.path.join(d, "call.json"), os.path.join(d, "response.json")],
                            env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
         self.assertEqual(p.returncode, 0, p.stderr.decode("utf-8", "replace"))
@@ -887,7 +959,79 @@ class TestWorkflowTemplate(Base):
         if os.path.exists(os.path.join(d, "record.json")):
             with io.open(os.path.join(d, "record.json"), encoding="utf-8") as fh:
                 rec = json.load(fh)
+        self.client_kwargs = None
+        if os.path.exists(os.path.join(d, "record.json.client")):
+            with io.open(os.path.join(d, "record.json.client"), encoding="utf-8") as fh:
+                self.client_kwargs = json.load(fh)
         return resp, rec
+
+    def test_the_caller_talks_to_one_fixed_host_whatever_the_environment_says(self):
+        """2026-12-24 外部審查：呼叫 Claude API 的那一段只連一個寫死的主機。SDK 會讀環境變數 ANTHROPIC_BASE_URL，
+        不寫死的話，環境裡多一個變數就能把日誌送到別的地方。這裡故意給一個別的主機，交給 SDK 的仍然要是寫死的那一個。"""
+        self.run_caller("ok")
+        self.assertEqual(self.client_kwargs, {"base_url": "https://api.anthropic.com"})
+        src = caller_source()
+        self.assertEqual(src.count("anthropic.Anthropic("), 1)
+        self.assertIn('API_BASE_URL = "https://api.anthropic.com"', src)
+        self.assertNotIn("environ", src)
+        self.assertNotIn("requests", src)
+        self.assertNotIn("urllib", src)
+
+    def test_the_queue_is_read_from_the_latest_main_not_from_the_commit_that_triggered_the_run(self):
+        """2026-12-24 外部審查：排隊等到的第二次執行，取出的如果是「觸發它的那個 commit」，會看不到第一次寫回的結果與次數，
+        同一筆要求就會再送一次、次數也數錯。範本要取出 main，而且讀待處理清單之前先更新到最新。
+        這裡用真的 git 走一次：一份落後的私人倉庫，照範本那一行更新之後，待處理的只剩還沒做的那一筆。"""
+        wf = workflow_text()
+        self.assertEqual(re.findall(r"uses: actions/checkout@v4\n        with:\n          ref: main[^\n]*\n          path: private\n", wf).__len__(), 1)
+        sync = 'git -C "$PRIV" pull -q --ff-only origin main'
+        self.assertEqual(wf.count(sync), 1)
+        self.assertIn(sync + ' || { echo "::error::讀不到私人倉庫最新的 main，這一次不處理"; exit 1; }\n', wf)
+        self.assertLess(wf.index(sync), wf.index('python public/scripts/ai_report.py pending --private "$PRIV"'))
+
+        def git(cwd, *args):
+            p = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false",
+                                "-c", "core.autocrlf=false"] + list(args), cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
+            self.assertEqual(p.returncode, 0, p.stderr.decode("utf-8", "replace"))
+            return p.stdout.decode("utf-8", "replace")
+
+        base = self.w.base
+        remote, first, second = (os.path.join(base, n) for n in ("remote.git", "run1", "run2"))
+        git(base, "init", "-q", "--bare", "-b", "main", remote)
+        git(base, "clone", "-q", remote, first)
+        rid1, rid2 = "20260130-080000-abc123", "20260130-080100-abc123"
+
+        def put(root, rel, obj):
+            p = os.path.join(root, *rel.split("/"))
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with io.open(p, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(json.dumps(obj, ensure_ascii=False))
+
+        put(first, "ai/inbox/%s.json" % rid1, request(rid1))
+        git(first, "checkout", "-q", "-B", "main")
+        git(first, "add", "-A"); git(first, "commit", "-q", "-m", "ai 要求")
+        git(first, "push", "-q", "origin", "main")
+        put(first, "ai/inbox/%s.json" % rid2, request(rid2))                     # 第一次還在跑的時候，第二筆要求進來
+        git(first, "add", "-A"); git(first, "commit", "-q", "-m", "ai 要求")
+        git(first, "push", "-q", "origin", "main")
+        git(base, "clone", "-q", remote, second)                                 # 第二次執行取出倉庫……
+        os.remove(os.path.join(first, "ai", "inbox", rid1 + ".json"))            # ……然後第一次執行才寫回第一筆的結果
+        put(first, "ai/reports/%s.json" % rid1, {"id": rid1, "status": "done"})
+        put(first, "ai/usage.json", {"months": {"2026-01": {"calls": 1}}})
+        git(first, "add", "-A"); git(first, "commit", "-q", "-m", "ai 分析")
+        git(first, "push", "-q", "origin", "main")
+        self.assertEqual(R.pending_ids(second), [rid1, rid2], "沒有更新的那一份會把做過的第一筆再列一次（這就是要修的事）")
+        argv = [a.replace("$PRIV", second) for a in sync.replace('"', "").split(" ")]
+        self.assertEqual(argv[:3], ["git", "-C", second])
+        git(base, *argv[1:])
+        self.assertEqual(R.pending_ids(second), [rid2])
+        self.assertEqual(R.calls_in(R.load_usage(second), "2026-01"), 1)
+
+    def test_the_template_hands_this_runs_adhoc_exit_code_to_prepare(self):
+        wf = workflow_text()
+        self.assertIn('              RC=0\n              python public/scripts/analyze.py "${ADHOC[@]}" --out "$PRIV/adhoc" || RC=$?\n'
+                      '              echo "$RC" > "$W/%s"' % R.ADHOC_EXIT_FILE, wf)
+        self.assertNotIn('--out "$PRIV/adhoc" || true', wf)                      # 失敗不可以被吞掉
+        self.assertLess(wf.index('echo "$RC" > "$W/%s"' % R.ADHOC_EXIT_FILE), wf.index("ai_report.py prepare --private"))
 
     def test_the_caller_sends_exactly_what_prepare_wrote_and_returns_what_finish_reads(self):
         resp, rec = self.run_caller("ok")

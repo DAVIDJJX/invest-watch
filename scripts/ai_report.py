@@ -61,6 +61,7 @@ USAGE_FILE = "ai/usage.json"
 JOURNAL_DIR = "journal"
 ADHOC_DIR = "adhoc"
 CALL_FILE = "call.json"
+ADHOC_EXIT_FILE = "adhoc.exit"                         # 私人 workflow 把「這一次」試算的結束碼寫在 --work 底下；prepare 只認 0
 RESPONSE_FILE = "response.json"
 
 ID_RE = r"^[0-9]{8}-[0-9]{6}-[a-z0-9]{6}$"             # 分析頁產生的編號：UTC 日期-時間-六個隨機字元
@@ -474,8 +475,30 @@ def collect_listed(aid, paths):
     return slim(facts), a.get("name") or aid, price, a.get("date"), dates
 
 
-def collect_symbol(private, target, today):
-    """不在清單上的代號：讀私人倉庫今天跑出來的試算結果（workflow 在 prepare 之前先跑 analyze.py --adhoc）。"""
+def adhoc_exit_code(work):
+    """這一次試算的結束碼（workflow 寫在 --work 底下的 ADHOC_EXIT_FILE）。沒有這個檔、或內容不是數字，回 None。"""
+    try:
+        with open(os.path.join(work, ADHOC_EXIT_FILE), encoding="utf-8") as fh:
+            text = fh.read().strip()
+    except (IOError, OSError):
+        return None
+    return int(text) if re.match(r"^[0-9]{1,3}$", text) else None
+
+
+def same_expense_ratio(asked, got):
+    """要求裡的費用率（None 或數字字串）跟試算結果裡記的（None 或數字）是不是同一個。"""
+    if asked is None or got is None:
+        return asked is None and got is None
+    try:
+        return abs(float(asked) - float(got)) < 1e-9
+    except (TypeError, ValueError):
+        return False
+
+
+def collect_symbol(private, target, today, work):
+    """不在清單上的代號：讀私人倉庫今天跑出來的試算結果（workflow 在 prepare 之前先跑 analyze.py --adhoc）。
+    結果要綁在「這一次」的試算與這一筆要求上（2026-12-24 外部審查）：同一個代號今天稍早成功過、這一次重跑失敗時，
+    舊的那一份還在，日期也對，但它不是這一次的結果——抓不到就大聲失敗，不能悄悄用舊值。"""
     sym = target["symbol"]
     base = os.path.join(private, ADHOC_DIR)
     idx = load_json(os.path.join(base, "index.json"), "adhoc/index.json") or {}
@@ -488,6 +511,19 @@ def collect_symbol(private, target, today):
         st = load_json(os.path.join(base, "status.json"), "adhoc/status.json") or {}
         why = "；".join(str(e) for e in (st.get("errors") or [])[:3])
         raise Reject("這個代號今天的試算沒有結果（%s），所以沒有送給 Claude%s" % (sym, "：" + sanitize(why) if why else ""))
+    st = load_json(os.path.join(base, "status.json"), "adhoc/status.json") or {}
+    why = "；".join(str(e) for e in (st.get("errors") or [])[:3])
+    code = adhoc_exit_code(work)
+    if code != 0:
+        raise Reject("這一次的試算沒有成功（%s），所以沒有送給 Claude，也不拿今天稍早的結果代替%s"
+                     % ("workflow 沒有留下這一次的結束碼" if code is None else "結束碼 %d" % code, "：" + sanitize(why) if why else ""))
+    if st.get("ok") is not True or rel not in (st.get("produced") or []):
+        raise Reject("試算的狀態檔不是「這一次成功產生了這一份結果」的紀錄，所以沒有送給 Claude%s" % ("：" + sanitize(why) if why else ""))
+    if result.get("assetClass") != target["assetClass"]:
+        raise Reject("試算結果的類別（%s）跟這一筆要求的類別（%s）不一樣，所以沒有送給 Claude"
+                     % (sanitize(result.get("assetClass")), target["assetClass"]))
+    if not same_expense_ratio(target["expenseRatio"], (result.get("expenseRatio") or {}).get("pct")):
+        raise Reject("試算結果的費用率跟這一筆要求輸入的不一樣，所以沒有送給 Claude")
     dates = {"market": result.get("dataThrough"), "adhocRunDate": result.get("runDate"), "adhocGeneratedAt": result.get("generatedAt")}
     return slim({"adhoc": result}), sym, None, None, dates
 
@@ -653,7 +689,7 @@ def prepare(private, rid, work, now=None, paths=None):
                 facts, name, price, price_date, dates = collect_listed(t["id"], paths)
                 kind_text = "清單上的標的 %s" % t["id"]
             else:
-                facts, name, price, price_date, dates = collect_symbol(private, t, now.astimezone(TPE).strftime("%Y-%m-%d"))
+                facts, name, price, price_date, dates = collect_symbol(private, t, now.astimezone(TPE).strftime("%Y-%m-%d"), work)
                 kind_text = "不在清單上的代號，類別 %s；數字來自今天的試算" % t["assetClass"]
             facts_text = json.dumps(facts, ensure_ascii=False)
             if len(facts_text) > FACTS_MAX_CHARS:
