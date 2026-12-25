@@ -1,0 +1,145 @@
+{
+ "date": "2026-12-25",
+ "slot": "close",
+ "slotLabel": "收盤（台股收盤快報）",
+ "title": "收盤：台股收盤快報",
+ "generatedAt": "2026-12-25T13:35:54+08:00",
+ "generatedAtText": "2026-12-25 13:35",
+ "market": {
+  "date": "2026-12-25",
+  "twTradingDay": false,
+  "twPhase": "holiday",
+  "twNote": "台股今日休市（最新報價仍停在 2026-12-24）。",
+  "goldQuoteTime": null,
+  "goldQuoteDate": null,
+  "goldFresh": false,
+  "fxDate": "2026-12-24",
+  "fxFresh": false,
+  "simplified": true
+ },
+ "dataStatus": {
+  "total": 16,
+  "ok": 13,
+  "error": 3,
+  "errorNames": [
+   "黃金存摺（台幣）",
+   "黃金存摺（人民幣）",
+   "台銀實體黃金條塊"
+  ]
+ },
+ "sections": [
+  {
+   "type": "text",
+   "id": "tw",
+   "title": "台股",
+   "paragraphs": [
+    "台股今日休市（最新報價仍停在 2026-12-24）。"
+   ]
+  },
+  {
+   "type": "notes",
+   "id": "observations",
+   "title": "收盤觀察",
+   "subtitle": "以下每一句都是依固定規則自動產生的客觀描述，不是投資建議。",
+   "items": [
+    {
+     "level": "warn",
+     "id": "gold_twd",
+     "text": "黃金存摺（台幣） 這次資料更新失敗（台銀要求瀏覽器驗證（回傳驗證頁），程式過不了，本輪不再重試。），下面的內容不包含它的今日數據。"
+    },
+    {
+     "level": "warn",
+     "id": "gold_cny",
+     "text": "黃金存摺（人民幣） 這次資料更新失敗（台銀要求瀏覽器驗證（回傳驗證頁），程式過不了，本輪不再重試。），下面的內容不包含它的今日數據。"
+    },
+    {
+     "level": "warn",
+     "id": "gold_bar",
+     "text": "台銀實體黃金條塊 這次資料更新失敗（台銀要求瀏覽器驗證（回傳驗證頁），程式過不了，本輪不再重試。），下面的內容不包含它的今日數據。"
+    },
+    {
+     "level": "down",
+     "id": "gold_intl",
+     "text": "國際金價（COMEX 近月期貨） 位於 52 週區間第 7 百分位，接近一年來的低點（區間 3,515.40 ～ 5,318.40）。"
+    },
+    {
+     "level": "up",
+     "id": "twii",
+     "text": "台股加權指數 今天上漲 2.06%，變動幅度較大。"
+    },
+    {
+     "level": "up",
+     "id": "tw2330",
+     "text": "台積電 2330 今天上漲 2.66%，變動幅度較大。"
+    },
+    {
+     "level": "down",
+     "id": "tw00646",
+     "text": "元大 S&P500 00646 位於 52 週區間第 0 百分位，接近一年來的低點（區間 64.20 ～ 9,999.95）。"
+    },
+    {
+     "level": "down",
+     "id": "tw00646",
+     "text": "元大 S&P500 00646 的 RSI(14) 為 0.1，進入一般所稱的超賣區（30 以下）。這只是指標描述，不代表該買。"
+    },
+    {
+     "level": "down",
+     "id": "tw00679b",
+     "text": "元大美債20年 00679B 的 RSI(14) 為 23.7，進入一般所稱的超賣區（30 以下）。這只是指標描述，不代表該買。"
+    },
+    {
+     "level": "up",
+     "id": "btc",
+     "text": "比特幣 今天上漲 2.74%，變動幅度較大。"
+    },
+    {
+     "level": "up",
+     "id": "fx_usd",
+     "text": "美元 / 台幣 位於 52 週區間第 96 百分位，接近一年來的高點（區間 31.275 ～ 33.175）。"
+    },
+    {
+     "level": "up",
+     "id": "fx_cny",
+     "text": "人民幣 / 台幣 位於 52 週區間第 96 百分位，接近一年來的高點（區間 4.496 ～ 4.987）。"
+    },
+    {
+     "level": "up",
+     "id": "fx_cny",
+     "text": "人民幣 / 台幣 今天站上 20 日均線（均線 4.967，現價 4.968）。"
+    }
+   ]
+  }
+ ],
+ "quoteSnapshot": {
+  "gold_intl": 3646.7,
+  "twii": 38040.02,
+  "tw2330": 2120.0,
+  "tw00646": 77.1,
+  "tw00679b": 26.29,
+  "nvda": 141.83,
+  "gspc": 7430.93,
+  "btc": 49743.02,
+  "wti": 80.93,
+  "fx_usd": 33.095,
+  "fx_cny": 4.968
+ },
+ "signalSnapshot": {
+  "gold_intl": "low",
+  "twii": "mid",
+  "tw2330": "mid",
+  "tw00646": "low",
+  "tw00679b": "mid",
+  "nvda": "low",
+  "gspc": "mid",
+  "btc": "low",
+  "wti": "mid",
+  "fx_usd": "high",
+  "fx_cny": "high"
+ },
+ "disclaimer": "本報告是把公開市場數據依固定規則整理成白話句子，所有描述都是客觀指標的陳述，未經歷史回測驗證，不構成投資建議，也不保證未來走勢。",
+ "producedBy": {
+  "host": "github-actions",
+  "event": "workflow_dispatch",
+  "runId": "51732933147"
+ }
+}
