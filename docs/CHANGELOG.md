@@ -785,6 +785,90 @@ git revert -m 1 <第二次合併的 commit> && git revert -m 1 3782bbe && git pu
 - 第一次合併（三個只讀的工具檔）：`git revert -m 1 3782bbe && git push`。沒有任何正式流程引用這三個檔，退回不影響抓取、排程與網站。
 - 標籤 `stopA0` 打在分支上第二次合併前的最後一個 commit（`git log --oneline stopA0 -1` 可查）。
 
+## 2026-12-23 · 停點 AI1 請 Claude 分析（雲端施工、接收模式；私人 workflow 需新增）
+
+分析分頁最下面多一段「請 Claude 分析」：選一個標的與大腦、按送出，使用者**自己私人倉庫**的 workflow 呼叫 Claude API，把一份只列事實與要考慮的點的白話報告寫回私人倉庫，分析分頁讀回來顯示。**報告不下進出的指令、不給合計的評等、不自己生價位；公開倉庫不存任何代號、日誌、要求、報告或金鑰。** 這一包是公開倉庫的這一半：純計算的 `scripts/ai_report.py`、分析頁的 `js/ask.js`、兩份給私人倉庫用的範本。排程、公開倉庫的 workflow、資料檔、`assets.json`、`net_policy.py`、`js/storage.js`、`js/analysis.js` 一個字都沒動。做法與規則寫在 `docs/ANALYSIS.md` 5.15。
+
+**私人 workflow 需新增**：上線後要在私人倉庫放 `.github/workflows/ai-analyze.yml`（內容＝`docs/ai-workflow.example.yml`）與 `ai/config.json`（照 `docs/ai-config.example.json`，填模型代號），並把 Claude API 的金鑰存成私人倉庫的 Secret `ANTHROPIC_API_KEY`。這三樣都只有倉庫主人能做；沒做之前，分析頁那一段按「讀取」會寫明「私人倉庫還沒有設定」，其他什麼都不會發生。
+
+**改了什麼**
+
+- `scripts/ai_report.py`（新；不連網、不 import 任何連線用的套件；只在私人倉庫的 Actions 裡跑）。四個子指令：
+  - `pending`：列出 `ai/inbox` 裡還沒有結果的要求，由舊到新，一次最多 `PENDING_MAX` 筆。
+  - `adhoc-args`：要求看的是不在清單上的代號時，印出 `analyze.py --adhoc` 要的參數（不含 `--out`）。
+  - `prepare`：檢查要求與私人設定檔 → **先**看這個月的次數到上限了沒有 → 讀 `journal/*.md` 的全文（超過 `journalMaxChars` 就拒絕，不截斷）→ 收集這個標的的數字（清單上的讀公開倉庫的 `data/latest.json` 與 `data/analysis/*.json`；不在清單上的讀私人倉庫**當天**的試算結果）→ 使用者兩個價位都填了才算風險報酬比 → 寫出 `call.json`（要送給 API 的模型、思考強度、輸出上限、規則、內容）。不該送的（超過次數、設定不對、日誌太長、要求不對、當天沒有試算結果）直接寫出「沒有送出」的結果檔。
+  - `finish`：讀 API 的回應 → 只有 API 真的回了訊息才把這個月的次數加一 → 依結束原因分成完成／回答被截斷／Claude 沒有回答／失敗，各有自己的狀態 → 檢查五個固定的段落少了哪幾段、有沒有出現守門清單上的詞（照樣顯示、列在 `flaggedWords`）→ 寫 `ai/reports/<編號>.json`、`ai/index.json`、`ai/usage.json`，把要求檔從 `ai/inbox` 拿掉。
+  - 兩層禁寫：`--private`、`--work` 落在公開倉庫目錄裡就結束；之後每一次寫檔都要在這兩個目錄底下。`--work` 不可以在私人倉庫裡面。程式壞掉時也會寫一筆「失敗」的結果，畫面不會空等。
+  - 規則（`system_prompt()`）裡不准用的詞直接取自 `scripts/test_analysis_guards.py` 的清單，這支程式自己不寫死任何一個。
+- `docs/ai-workflow.example.yml`（新；私人倉庫用的範本）：`ai/inbox/**` 有新檔就跑；權限只有 `contents: write`；公開倉庫 main 唯讀取出、不留 credential；呼叫 Claude API 的是範本裡的一小段 Python（官方 SDK、串流、取最後的訊息、不重試；失敗照實寫進回應檔），金鑰只交給那一個程式；最後把 `ai/`（與 `adhoc/`）commit 回私人倉庫，訊息不含代號。
+- `docs/ai-config.example.json`（新；私人倉庫 `ai/config.json` 的範本）：兩個大腦、預設、每月 30 次。**故意不寫模型代號**（填的是佔位字，不改就會被 `prepare` 拒絕）；公開倉庫的程式、頁面、範本裡沒有任何模型代號，有測試釘住。
+- `js/ask.js`（新）、`analysis.html`：`#adhoc` 後面多一段 `#ask`。開頁不讀任何東西；按「讀取」才讀私人倉庫的設定與清單、公開的 `data/latest.json`。送出＝先 `Storage.testConnection()` 確認倉庫是私人的，再用原本就有的 `Storage.saveFile` 把要求寫進 `ai/inbox/<編號>.json`；之後每 20 秒讀一次結果、最多 36 次。報告的文字一律先跳脫，只認「## 標題」與「- 條列」。金鑰與模型代號不進畫面。`analysis.html` 的 meta description 補了幾個字（同一個標籤，內容變長）。
+- `scripts/test_analysis_guards.py`：`CORE_FILES` 加這一段的 7 個檔（擋字與隱私掃描都掃得到它們）。這是要先給 David 看 diff 的檔，只加了這 3 行。
+- 五個頁面的 css/js 版本號 `20261222-1` → `20261223-1`（`scripts/bump_assets.py`）；`scripts/test_theme.py` 釘住的那一行跟著換。`settings.html`、`records.html` 是要先給 David 看 diff 的檔，這次只有版本號那幾行。
+- `scripts/mutations_feature/AI1.json`（新）：F-AI1-01～51。`MUT1.json`、`WK1.json`、`FS1.json` 與 `scripts/mutations/` 沒有動。
+- 文件：`docs/ANALYSIS.md` 新的 5.15 與第 5 節標題；`README.md` 檔案結構、「請 Claude 分析（AI1）怎麼用」一段、回滾表一列。
+
+**跟 11/8 設計稿、12/23 草稿不同的地方**
+
+- **送出不是觸發 workflow，是寫一個要求檔**。草稿第 8 點原本要在 `js/storage.js` 加一個觸發 workflow 的函式，使用者的 GitHub 金鑰要多開 Actions 的讀寫權限。改成把要求寫進私人倉庫的 `ai/inbox/`、私人 workflow 看到新檔就跑：金鑰不必多開權限（權限越少越好）、`js/storage.js` 與 `settings.html` 的內容不必改、每一筆要求都留在檔案裡不會漏。
+- **真的呼叫 Claude API 沒有在任何地方實測**。公開倉庫的驗收機與外部審查都沒有金鑰（11/3 的原則）。測試用假的回應走完 `prepare` → 呼叫 → `finish`，範本裡呼叫 API 的那一小段配假的 SDK 跑過。第一次真的呼叫是上線、私人倉庫設定好之後使用者按的那一次；那一次要核對結果檔與實際用量。
+- **不開 API 的自動改用別的模型**：選了哪個大腦就是哪個，沒有回答就照實寫成「Claude 沒有回答」。
+- 設計稿把整段放私人倉庫；這裡只有 workflow 與設定檔在私人倉庫，計算與檢查在公開倉庫（才有測試、突變、外部審查與審查代理）。在網站上輸入日誌這一版不做。
+
+**既有測試的改動**（其他既有測試一條都沒改，既有突變一個都沒動）
+
+1. `test_analysis_guards.py`：`CORE_FILES` 加 7 個檔（見上）。
+2. `test_theme.py`：版本字串。
+
+**怎麼驗的**
+
+- 新測試（假的私人倉庫、假的回應；代號、名稱、數字都是隨手編的）：`test_ai_report.py` 78 條（設定檔決定模型、強度與輸出上限；每月次數的邊界、月份照台北時間、只有真的回了才加一；日誌全文、剛好到上限、超過就整份拒絕、只讀 `journal/` 底下的 `.md`；數字從哪幾個檔來、長清單不送、缺的照實寫；不在清單上的代號只用當天的試算；風險報酬比的算法與四種不算的情況；要求的每一種錯；規則的字句與五個標題；每一種結局；清單與待處理；兩層禁寫與不連網；範本裡呼叫 API 的那一段配假的 SDK；命令列從頭到尾；常數只有一份）、`test_ask_js.py` 22 條（無頭瀏覽器開 `test_ask.html` 的 18 題，加 3 條看原始碼的）。
+- 突變（`python scripts/mutations/run_mutations.py F-AI1-01 … F-AI1-51 --no-baseline`）：51 個**全部紅**。另外把改到同一批檔案或測試的既有突變 61 個重跑一遍，結果跟預期一致。`--check-anchors`：732 個錨點都剛好出現一次（施工前 681 個）。
+- 全套 `python -m unittest discover -s scripts -p "test_*.py"`（雲端 Python 3.13、有瀏覽器）：施工前 1372 條 → 施工後 1472 條全綠（跳過 3 條：沒有鹽）。
+- 首屏請求數：`test_dashboard_requests_js.py` 全綠；`index.html` 不載 `js/ask.js`（有測試）。
+- DOM 只增不減：施工前後各用無頭瀏覽器開 `index.html` 與 `analysis.html`（本機 127.0.0.1 的伺服器、倉庫現在的資料）逐行比。`index.html` 一行不差（只有走勢小圖的亂數 id 不同）；`analysis.html` 舊的每一行都在、多 18 行（新的那一段、它的樣式、多載的一支 js），另外 meta description 那一行內容變長。
+- 守門：新加的 7 個檔與改過的文件，擋字與隱私掃描都是 0 筆；`docs/ANALYSIS.md` 79 KB（上限 120 KB）。
+- 上線後要看的：私人倉庫三樣設定好之後按第一次——私人倉庫的 Actions 有跑、`ai/reports/` 有結果檔、`ai/usage.json` 這個月是 1、分析頁顯示報告與固定聲明；核對那一次實際用了多少 token。
+
+**第二包（2026-12-24）：第一包在筆電的全套測試紅 1 條，修掉**
+
+- 為什麼有這一包：第一包在雲端（Linux）全套 1472 條全綠，套到筆電（Windows）之後 `test_ai_report.py` 的 `test_end_to_end_through_the_command_line` 紅：`pending` 印出來的編號後面應該是 `\n`，筆電上是 `\r\n`。Windows 預設把印到標準輸出的每一行結尾換成 `\r\n`；`scripts/ai_report.py` 開頭只把標準輸出的編碼設成 UTF-8，沒有固定換行。筆電照規則停在推送之前，沒有開 PR。
+- 改了什麼：`scripts/ai_report.py` 開頭那一行加 `newline="\n"`（1 行，另加 2 行說明）。私人 workflow 跑在 Linux 上，本來就不會多 `\r`，行為沒有變；變的是在 Windows 上跑測試或手動執行時，`pending`、`adhoc-args` 印出來的每一行不再帶 `\r`。其他檔的程式沒有動。
+- 測試：`test_ai_report.py` 78 → 79 條。新的一條 `test_printed_lines_end_in_a_plain_newline_on_every_system` 先把標準輸出換成「會自動補 `\r` 的那一種」（等於 Windows 的預設）再跑真的程式，`pending` 與 `adhoc-args` 印出來的位元組只能是 `\n` 結尾；這樣在 Linux 的驗收機上也抓得到同一個問題，不必等到 Windows 才紅。
+- 突變：`AI1.json` 加 F-AI1-52（拿掉 `newline`）。**紅**（雲端實跑）。F-AI1-01～51 一個字都沒動；733 個錨點都剛好出現一次。
+- 全套（雲端 Python 3.13、有瀏覽器）：1472 → 1473 條全綠（跳過 3 條：沒有鹽）。前端、文件的規則、範本、五個頁面的版本號都沒有動，所以這一包沒有要先給 David 看 diff 的檔。
+- 沒有外部審查的意見要回（第一包沒有推上去、還沒有 PR），所以沒有 `replies.md`。
+
+**第三包（2026-12-24）：外部審查（Codex）第 1 輪 3 條 P1——兩條採納並修，一條不採納、等 David 裁決**
+
+- 留言 5042031186（`docs/ai-workflow.example.yml`，取出私人倉庫那一步）**採納並修**。意見是對的：同時送兩筆時第二次執行會排隊，但 checkout 預設取出的是「觸發它的那個 commit」，看不到第一次寫回的結果與次數，第一筆會再送一次（多付一次錢）、次數也數錯。範本改兩處：取出私人倉庫時指定 `ref: main`；讀待處理清單之前先 `git pull --ff-only` 更新到最新，更新不了就整次不處理。
+- 留言 5042031197（`scripts/ai_report.py`，`collect_symbol`）**採納並修**。意見是對的：同一個代號今天稍早成功過、這一次重跑失敗時，範本的 `|| true` 把失敗吞掉，`prepare` 只看「代號對、日期是今天」就收下稍早那一份（類別、費用率可能都不一樣）。改成把結果綁在這一次的試算與這一筆要求上：範本把這一次試算的結束碼寫進暫存目錄的 `adhoc.exit`（不再 `|| true`）；`prepare` 要結束碼是 0、狀態檔是成功而且說產生的就是這一份、結果裡的類別與費用率跟要求一樣，才用。任何一樣不對就拒絕並附這一次的錯誤。
+- 留言 5042031203（`docs/ai-workflow.example.yml`，呼叫 Claude API 那一段）**不採納**（P1 不採納要 David 的裁決，這一包先把理由寫明）。意見要的是把 Claude API 的主機加進 `scripts/net_policy.py` 的白名單、讓呼叫經過同一套檢查。不照做的理由：那一份白名單管的是**公開倉庫自己的程式**可以連哪裡，加進去等於放寬公開程式的連線範圍，而公開倉庫的程式、workflow 與測試都不連這個主機（有測試釘住：`ai_report.py` 不 import 任何連線用的套件、公開的 workflow 不跑它也不碰金鑰）；`net_policy.py` 是動不得的檔，這一段的規格第 3 節也寫明不改；呼叫發生在倉庫主人自己的私人倉庫、用他自己的金鑰，是他 12/23 看過草稿同意的做法。意見裡有道理的那一半照做了：呼叫的那一段把主機寫死（`API_BASE_URL`），環境變數改不掉，並加了離線測試。
+- 改到的檔：`scripts/ai_report.py`（`ADHOC_EXIT_FILE`、`adhoc_exit_code`、`same_expense_ratio`、`collect_symbol` 多三道檢查）、`docs/ai-workflow.example.yml`（上面四處）、`scripts/test_ai_report.py`、`scripts/mutations_feature/AI1.json`、`docs/ANALYSIS.md` 5.15 三處、這一段。前端、五個頁面、要先給 David 看 diff 的檔都沒有動。**私人 workflow 還沒有放進私人倉庫，所以這次改範本不需要任何人更新已經在跑的東西。**
+- 測試：`test_ai_report.py` 79 → 87 條。新的 8 條：重跑失敗不拿稍早的結果、沒有結束碼不送、狀態檔要是這一次成功產生這一份、類別不一樣不用、費用率不一樣不用、範本把結束碼交給 `prepare`、呼叫只連寫死的主機（故意給一個別的主機的環境變數）、用真的 git 走一次「落後的那一份照範本那一行更新之後，待處理的只剩還沒做的那一筆」。原有的試算測試只改了假資料（補上結束碼與狀態檔），斷言沒有放寬。
+- 突變：`AI1.json` 加 F-AI1-53～61（9 個）。**全部紅**（雲端實跑）；F-AI1-01～52 一個字都沒動，重跑也都照舊。742 個錨點都剛好出現一次。
+- 全套（雲端 Python 3.13、有瀏覽器）：1473 → 1481 條全綠（跳過 3 條：沒有鹽）。
+- 回覆表：這一包附 `replies.md`，三條各一列。
+
+**第四包（2026-12-25）：外部審查（Codex）第 2 輪 1 條 P1——採納並修**
+
+- 留言 5047712065（`scripts/ai_report.py`，`collect_listed` 組成本的那一段）**採納並修**。意見是對的：標的沒有成本項目時一律送「不適用或資料不足」一句；而且讀 `cost.json`、`static-costs.json` 時把不在的檔當成空的內容，檔案不在也落進同一句。Claude 分不出「這一類本來就沒有」「該有還沒有」「檔案讀不到」，違反 AGENTS.md 鐵則 6。
+- 改法：沒有數字的每一項都寫明是三種狀態的哪一種（`noData`＝不適用／資料不足／暫時讀不到，原因以那個狀態詞開頭；字跟系統提示第 4 條、跟卡片上的一樣）。`read_analysis` 記住每一個分析檔在不在，不在就是「暫時讀不到」，不當成空的內容。
+- 成本各項的適用範圍跟卡片同一套（`js/card-analysis.js` 的 `costAspect`；不適用的原因一字不差，有測試對著那個檔釘住）：黃金存摺與條塊看自己那一段；匯率看換匯檔的即期價差；ETF 看折溢價與追蹤差；指數、個股、加密貨幣、原物料沒有可比的動態成本＝不適用。靜態費用表另外一項：股票與 ETF 該有（沒收到＝資料不足），其他類別沒有（不適用）。不知道是哪一類就不說不適用。成本檔裡「這一輪沒算出來、只剩原因」的那一段＝資料不足並帶原因；別的標的的追蹤差不拿來充數。
+- 同一個毛病在同一個函式的其他項也有，一起修（不然同一條規則下一輪還會被提）：風險、趨勢、財報、相關原本在 `risk.json` 不在時寫成「資料不足」，現在是暫時讀不到；狀態檔、換匯檔、拆解檔不在也各自寫明；趨勢的日線檔讀不到（分析檔寫 `error`）＝暫時讀不到；財報那一筆的 `status` 換成三種狀態的字（`notApplicable`／`noSource`／其他）；匯率位置與拆解不屬於這個標的時寫不適用。`data/latest.json` 不在＝這一筆要求被拒絕並寫明讀不到，不再說成「清單上沒有這個標的」。分析檔的內容不是物件＝大聲失敗。
+- 系統提示第 4 條改成寫明三種狀態各是什麼、照資料寫的那一種說、三種不混成一句。其餘各條一個字沒動。
+- 沒有動的：算法與任何數字、要求檔與結果檔的格式、前端（`js/ask.js`、`analysis.html`）、workflow 範本、每月次數與花費的兩道保險、tier2 的檔。
+- 改到的檔：`scripts/ai_report.py`、`scripts/test_ai_report.py`、`scripts/mutations_feature/AI1.json`、`docs/ANALYSIS.md`（5.15 兩句）、`docs/CHANGELOG.md`。
+- 測試：`test_ai_report.py` 87 → 113 條。新的 26 條：意見要的三種情境各一條（這一類沒有、該有還沒有、檔案不在），同一個標的同一項在三種情境得到三句不同的話，每一類各自的不適用原因，個股沒有動態成本但固定費用照列，黃金三個標的各看自己那一段，那一段沒有或這一輪失敗，追蹤差，匯率，不知道類別，原因跟卡片一字不差，風險檔／狀態檔／拆解檔不在，匯率位置，趨勢，財報的三種 `status`，沒有財報那一塊時照類別，`latest.json` 不在，內容不是物件，整包掃一遍每一句原因只以一個狀態詞開頭，分析檔自己的 `state` 欄位原樣送出，文件寫了這一段。原本 4 條跟著改（期望的字換成新的說法；趨勢的假資料補齊欄位）。
+- 突變：`AI1.json` 加 F-AI1-62～96（35 個）。**全部紅**（雲端實跑）；F-AI1-01～61 一個字都沒動，重跑也都照舊。777 個錨點都剛好出現一次。
+- 全套（雲端 Python 3.13、有瀏覽器）：1481 → 1507 條全綠（跳過 3 條：沒有鹽）。
+- 回覆表：這一包附 `replies.md`，一列。
+
+**怎麼退回**
+
+- 合併前：分支還沒進 main，不必退。
+- 合併後：主目錄 `git revert -m 1 <合併的 commit> && git push --no-verify`（請 David 在主目錄的終端機下，要加 `--no-verify`；不改寫歷史、不刪標籤）。退回後分析分頁沒有那一段。私人倉庫的 workflow、設定檔、金鑰與已經產生的報告都還在；之後如果還有要求檔進來，workflow 會因為公開倉庫沒有 `ai_report.py` 而失敗，不會呼叫 API、不花錢。要連私人倉庫那一半也停掉，刪掉私人倉庫的 `.github/workflows/ai-analyze.yml` 與 Secret 即可。`scripts/mutations_feature/AI1.json` 跟著消失；排程、其他 workflow、資料檔不受影響。
+
 ## 2026-12-20 · 停點 FS1 個股財報事實＋EPS 推算（雲端施工、接收模式；2026-12-23 合併 195cae7）
 
 **合併紀錄（2026-12-23）**

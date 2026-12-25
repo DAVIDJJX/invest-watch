@@ -1,0 +1,126 @@
+# ai-analyze.yml — 放在【私人倉庫 invest-data】的 .github/workflows/ 底下（公開倉庫只放這份範本，內容不含任何代號、模型代號或金鑰）
+#
+# 用途：分析頁的「請 Claude 分析」。分析頁把一筆要求寫進這個私人倉庫的 ai/inbox/，這個 workflow 被那一次寫入觸發：
+#       讀要求、私人設定（ai/config.json）、日誌（journal/），加上公開倉庫算好的數字，呼叫 Claude API，把報告寫回 ai/reports/。
+# 金鑰：只放在這個私人倉庫的 Secrets，名字是 ANTHROPIC_API_KEY。公開倉庫、分析頁、瀏覽器都拿不到它。
+# 花費：每呼叫一次 Claude API 都會花錢。每月最多幾次寫在 ai/config.json 的 monthlyCalls；超過了這裡會在呼叫之前拒絕。
+#       另外請在 Claude Console 替這把金鑰所在的工作區設每月花費上限（兩道都要有）。
+# 誰連網：呼叫 Claude API 的只有下面「寫出呼叫 Claude API 的小程式」那一段；公開倉庫的 scripts/ai_report.py 不連網。
+# 介面：公開倉庫 scripts/ai_report.py 的四個子指令（pending／adhoc-args／prepare／finish）與參數名有測試釘住；
+#       若非改不可，公開倉庫會同時改這份範本並在 CHANGELOG 標「私人 workflow 需更新」。
+# 手動重跑：Actions → 左側 ai-analyze → Run workflow，會處理 ai/inbox/ 裡還沒有結果的要求。
+name: ai-analyze
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "ai/inbox/**"
+  workflow_dispatch: {}
+permissions:
+  contents: write            # 只有這一個：把結果 commit 回本倉庫。其他權限一律沒有
+concurrency:
+  group: ai-analyze
+  cancel-in-progress: false
+jobs:
+  ai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: 取出私人倉庫（要求、設定、日誌在這裡；結果也寫回這裡）
+        uses: actions/checkout@v4
+        with:
+          ref: main                            # 不寫的話取出的是「觸發這一次的那個 commit」：排隊等到的第二次執行會看不到第一次寫回的結果與次數
+          path: private
+      - name: 取出公開倉庫的計算程式（唯讀：不另外給 token、不留 credential）
+        uses: actions/checkout@v4
+        with:
+          repository: davidjjx/invest-watch
+          ref: main
+          path: public
+          persist-credentials: false
+      - name: 安裝 Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 安裝套件
+        run: pip install requests anthropic
+      - name: 寫出呼叫 Claude API 的小程式（只存在這一次執行的暫存目錄；整個流程只有它連到 Claude API）
+        run: |
+          mkdir -p "$RUNNER_TEMP/ai-work"
+          cat > "$RUNNER_TEMP/ai-work/call_claude.py" <<'PY'
+          import json
+          import sys
+
+          import anthropic
+
+
+          API_BASE_URL = "https://api.anthropic.com"   # 只連這一個主機：寫死在這裡，不讓環境變數（ANTHROPIC_BASE_URL）把日誌帶到別的地方
+
+
+          def main(call_path, out_path):
+              with open(call_path, encoding="utf-8") as fh:
+                  call = json.load(fh)
+              try:
+                  client = anthropic.Anthropic(base_url=API_BASE_URL)   # 金鑰從環境變數 ANTHROPIC_API_KEY 來
+                  with client.messages.stream(
+                      model=call["model"],
+                      max_tokens=call["maxTokens"],
+                      system=call["system"],
+                      messages=[{"role": "user", "content": call["user"]}],
+                      output_config={"effort": call["effort"]},
+                  ) as stream:
+                      msg = stream.get_final_message()
+                  text = "".join(b.text for b in msg.content if b.type == "text")
+                  out = {"ok": True, "stopReason": msg.stop_reason, "model": msg.model, "text": text,
+                         "usage": {"inputTokens": msg.usage.input_tokens, "outputTokens": msg.usage.output_tokens}}
+              except Exception as e:                      # 金鑰不對、額度用完、連不上…：照實寫進結果，不重試
+                  out = {"ok": False, "error": "%s: %s" % (e.__class__.__name__, str(e)[:300])}
+              with open(out_path, "w", encoding="utf-8") as fh:
+                  json.dump(out, fh, ensure_ascii=False)
+
+
+          main(sys.argv[1], sys.argv[2])
+          PY
+      - name: 逐筆處理要求（一次最多幾筆由 ai_report.py 決定；每一筆不管成功失敗都會寫出結果）
+        env:
+          IW_AI_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          set -u
+          KEY="${IW_AI_KEY:-}"
+          unset IW_AI_KEY                      # 金鑰只交給呼叫 Claude API 的那一個程式，其他程式的環境裡沒有
+          PRIV="$GITHUB_WORKSPACE/private"
+          WORK="$RUNNER_TEMP/ai-work"
+          # 輪到這一次執行時，先把私人倉庫更新到最新的 main 再讀待處理的要求與本月次數（前一次執行可能剛寫回結果）；更新不了就不處理
+          git -C "$PRIV" pull -q --ff-only origin main || { echo "::error::讀不到私人倉庫最新的 main，這一次不處理"; exit 1; }
+          python public/scripts/ai_report.py pending --private "$PRIV" > "$WORK/pending.txt"
+          while IFS= read -r ID; do
+            [ -n "$ID" ] || continue
+            W="$WORK/$ID"
+            mkdir -p "$W"
+            mapfile -t ADHOC < <(python public/scripts/ai_report.py adhoc-args --private "$PRIV" --request "$ID")
+            if [ "${#ADHOC[@]}" -gt 0 ]; then
+              RC=0
+              python public/scripts/analyze.py "${ADHOC[@]}" --out "$PRIV/adhoc" || RC=$?
+              echo "$RC" > "$W/adhoc.exit"      # 這一次試算的結束碼：prepare 只認 0，失敗就拒絕這一筆，不拿今天稍早的結果代替
+            fi
+            if python public/scripts/ai_report.py prepare --private "$PRIV" --request "$ID" --work "$W"; then
+              ANTHROPIC_API_KEY="$KEY" python "$WORK/call_claude.py" "$W/call.json" "$W/response.json" || true
+              python public/scripts/ai_report.py finish --private "$PRIV" --request "$ID" --work "$W" || true
+            fi
+          done < "$WORK/pending.txt"
+      - name: 寫回私人倉庫（commit 訊息不含代號；這段時間有新的要求進來就先接上再推）
+        if: always()
+        run: |
+          cd private
+          git config user.name "ai-analyze"
+          git config user.email "ai-analyze@users.noreply.github.com"
+          git add -A ai
+          if [ -d adhoc ]; then git add adhoc; fi
+          if git diff --cached --quiet; then echo "沒有變化"; exit 0; fi
+          git commit -m "ai 分析（$(date -u +%Y-%m-%dT%H:%MZ)）"
+          for i in 1 2 3; do
+            if git push; then exit 0; fi
+            git pull --rebase
+          done
+          exit 1
