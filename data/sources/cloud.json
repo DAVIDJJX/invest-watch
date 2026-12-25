@@ -1,12 +1,12 @@
 {
  "source": "cloud",
- "runAt": "2026-12-25T15:31:12+08:00",
- "runAtText": "2026-12-25 15:31",
+ "runAt": "2026-12-25T15:40:53+08:00",
+ "runAtText": "2026-12-25 15:40",
  "timezone": "Asia/Taipei (UTC+8)",
- "slot": "review",
- "slotLabel": "盤後（檢討與分析）",
- "mode": "full",
- "requests": 15,
+ "slot": "light",
+ "slotLabel": "盤中更新（只更新現價）",
+ "mode": "light",
+ "requests": 8,
  "count": 13,
  "assets": {
   "gold_twd_est": {
@@ -96,7 +96,7 @@
    "lastAttemptAt": "2026-12-25T03:14:20+08:00",
    "lastSuccessAt": "2026-12-25T03:14:20+08:00",
    "carriedOver": true,
-   "carriedReason": "金價與匯率的報價時刻相差 756 分鐘（上限 60 分鐘），這一輪不算估算，沿用上一次"
+   "carriedReason": "金價與匯率的報價時刻相差 770 分鐘（上限 60 分鐘），這一輪不算估算，沿用上一次"
   },
   "gold_cny_est": {
    "id": "gold_cny_est",
@@ -185,7 +185,7 @@
    "lastAttemptAt": "2026-12-25T03:14:21+08:00",
    "lastSuccessAt": "2026-12-25T03:14:21+08:00",
    "carriedOver": true,
-   "carriedReason": "金價與匯率的報價時刻相差 766 分鐘（上限 60 分鐘），這一輪不算估算，沿用上一次"
+   "carriedReason": "金價與匯率的報價時刻相差 776 分鐘（上限 60 分鐘），這一輪不算估算，沿用上一次"
   },
   "gold_intl": {
    "id": "gold_intl",
@@ -250,7 +250,9 @@
    "error": null,
    "source": "cloud",
    "lastAttemptAt": "2026-12-25T15:30:55+08:00",
-   "lastSuccessAt": "2026-12-25T15:30:55+08:00"
+   "lastSuccessAt": "2026-12-25T15:30:55+08:00",
+   "carriedOver": true,
+   "carriedReason": "cadence=full：只在完整更新抓，盤中的輕量更新沿用上次結果"
   },
   "twii": {
    "id": "twii",
@@ -311,7 +313,7 @@
     37271.13,
     38040.02
    ],
-   "fetchedAt": "2026-12-25T15:30:57+08:00",
+   "fetchedAt": "2026-12-25T15:40:45+08:00",
    "error": null,
    "open": 37460.48,
    "high": 38215.63,
@@ -319,8 +321,8 @@
    "quoteTime": "13:33:00",
    "sourceNote": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-25T15:30:57+08:00",
-   "lastSuccessAt": "2026-12-25T15:30:57+08:00"
+   "lastAttemptAt": "2026-12-25T15:40:45+08:00",
+   "lastSuccessAt": "2026-12-25T15:40:45+08:00"
   },
   "tw2330": {
    "id": "tw2330",
@@ -381,7 +383,7 @@
     2065.0,
     2120.0
    ],
-   "fetchedAt": "2026-12-25T15:30:59+08:00",
+   "fetchedAt": "2026-12-25T15:40:45+08:00",
    "error": null,
    "open": 2100.0,
    "high": 2140.0,
@@ -389,8 +391,8 @@
    "quoteTime": "13:30:00",
    "sourceNote": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-25T15:30:59+08:00",
-   "lastSuccessAt": "2026-12-25T15:30:59+08:00"
+   "lastAttemptAt": "2026-12-25T15:40:45+08:00",
+   "lastSuccessAt": "2026-12-25T15:40:45+08:00"
   },
   "tw00646": {
    "id": "tw00646",
@@ -451,7 +453,7 @@
     76.25,
     77.1
    ],
-   "fetchedAt": "2026-12-25T15:31:02+08:00",
+   "fetchedAt": "2026-12-25T15:40:45+08:00",
    "error": null,
    "open": 76.8,
    "high": 77.1,
@@ -459,8 +461,8 @@
    "quoteTime": "13:30:00",
    "sourceNote": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-25T15:31:02+08:00",
-   "lastSuccessAt": "2026-12-25T15:31:02+08:00"
+   "lastAttemptAt": "2026-12-25T15:40:45+08:00",
+   "lastSuccessAt": "2026-12-25T15:40:45+08:00"
   },
   "tw00679b": {
    "id": "tw00679b",
@@ -521,7 +523,7 @@
     26.27,
     26.29
    ],
-   "fetchedAt": "2026-12-25T15:31:02+08:00",
+   "fetchedAt": "2026-12-25T15:40:45+08:00",
    "error": null,
    "open": 26.28,
    "high": 26.33,
@@ -529,8 +531,8 @@
    "quoteTime": "13:30:00",
    "sourceNote": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-25T15:31:02+08:00",
-   "lastSuccessAt": "2026-12-25T15:31:02+08:00"
+   "lastAttemptAt": "2026-12-25T15:40:45+08:00",
+   "lastSuccessAt": "2026-12-25T15:40:45+08:00"
   },
   "nvda": {
    "id": "nvda",
@@ -591,11 +593,11 @@
     140.809998,
     141.83
    ],
-   "fetchedAt": "2026-12-25T15:31:04+08:00",
+   "fetchedAt": "2026-12-25T15:40:47+08:00",
    "error": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-25T15:31:04+08:00",
-   "lastSuccessAt": "2026-12-25T15:31:04+08:00"
+   "lastAttemptAt": "2026-12-25T15:40:47+08:00",
+   "lastSuccessAt": "2026-12-25T15:40:47+08:00"
   },
   "gspc": {
    "id": "gspc",
@@ -656,11 +658,11 @@
     7378.439941,
     7430.93
    ],
-   "fetchedAt": "2026-12-25T15:31:06+08:00",
+   "fetchedAt": "2026-12-25T15:40:49+08:00",
    "error": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-25T15:31:06+08:00",
-   "lastSuccessAt": "2026-12-25T15:31:06+08:00"
+   "lastAttemptAt": "2026-12-25T15:40:49+08:00",
+   "lastSuccessAt": "2026-12-25T15:40:49+08:00"
   },
   "btc": {
    "id": "btc",
@@ -673,10 +675,10 @@
    "decimals": 0,
    "priceLabel": "現價",
    "status": "ok",
-   "price": 49533.38,
+   "price": 49532.44,
    "prevClose": 49187.496094,
-   "change": 345.883906,
-   "changePct": 0.7032,
+   "change": 344.943906,
+   "changePct": 0.7013,
    "date": "2026-12-25",
    "points": 400,
    "spark": [
@@ -719,13 +721,13 @@
     47983.519531,
     46998.785156,
     49187.496094,
-    49533.38
+    49532.44
    ],
-   "fetchedAt": "2026-12-25T15:31:08+08:00",
+   "fetchedAt": "2026-12-25T15:40:51+08:00",
    "error": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-25T15:31:08+08:00",
-   "lastSuccessAt": "2026-12-25T15:31:08+08:00"
+   "lastAttemptAt": "2026-12-25T15:40:51+08:00",
+   "lastSuccessAt": "2026-12-25T15:40:51+08:00"
   },
   "wti": {
    "id": "wti",
@@ -786,11 +788,11 @@
     81.290001,
     80.93
    ],
-   "fetchedAt": "2026-12-25T15:31:10+08:00",
+   "fetchedAt": "2026-12-25T15:40:53+08:00",
    "error": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-25T15:31:10+08:00",
-   "lastSuccessAt": "2026-12-25T15:31:10+08:00"
+   "lastAttemptAt": "2026-12-25T15:40:53+08:00",
+   "lastSuccessAt": "2026-12-25T15:40:53+08:00"
   },
   "fx_usd": {
    "id": "fx_usd",
@@ -861,7 +863,9 @@
    "sourceLabel": "台銀每日匯率（經 FinMind）",
    "source": "cloud",
    "lastAttemptAt": "2026-12-25T15:31:11+08:00",
-   "lastSuccessAt": "2026-12-25T15:31:11+08:00"
+   "lastSuccessAt": "2026-12-25T15:31:11+08:00",
+   "carriedOver": true,
+   "carriedReason": "cadence=full：只在完整更新抓，盤中的輕量更新沿用上次結果"
   },
   "fx_cny": {
    "id": "fx_cny",
@@ -932,7 +936,9 @@
    "sourceLabel": "台銀每日匯率（經 FinMind）",
    "source": "cloud",
    "lastAttemptAt": "2026-12-25T15:31:12+08:00",
-   "lastSuccessAt": "2026-12-25T15:31:12+08:00"
+   "lastSuccessAt": "2026-12-25T15:31:12+08:00",
+   "carriedOver": true,
+   "carriedReason": "cadence=full：只在完整更新抓，盤中的輕量更新沿用上次結果"
   }
  }
 }
