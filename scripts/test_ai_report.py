@@ -789,6 +789,15 @@ class TestSymbolTarget(Base):
             with io.open(os.path.join(self.w.work, R.ADHOC_EXIT_FILE), "w", encoding="utf-8") as fh:
                 fh.write("%d\n" % exit_code)
 
+    def test_a_symbol_outside_the_list_never_has_a_ratio_and_says_not_applicable(self):
+        self.w.ask(target=self.TARGET, stopPrice=90, targetPrice=130)
+        self.put_adhoc()
+        self.assertEqual(self.w.prepare(), 0)
+        rr = self.w.call()["meta"]["riskReward"]
+        self.assertNotIn("ratio", rr)
+        self.assertTrue(rr["reason"].startswith("不適用：不在清單上的代號沒有現價"), rr["reason"])
+        self.assertNotIn("資料不足", rr["reason"])
+
     def test_a_symbol_uses_todays_adhoc_result_from_the_private_repo(self):
         self.put_adhoc()
         self.w.ask(target=self.TARGET)
@@ -918,9 +927,19 @@ class TestRiskReward(Base):
             self.assertEqual(rr["label"], "使用者輸入")
 
     def test_no_current_price_is_insufficient_data(self):
-        rr = R.risk_reward(None, None, 90.0, 130.0)
+        """名字照舊（既有的突變指著它）；字句由下面兩條各釘一種。"""
+        for listed in (True, False):
+            rr = R.risk_reward(None, None, 90.0, 130.0, listed=listed)
+            self.assertNotIn("ratio", rr)
+            self.assertTrue(rr["reason"])
+
+    def test_a_listed_asset_without_a_price_this_round_is_unreadable(self):
+        self.w.ask(target={"kind": "listed", "id": "fake_b"}, stopPrice=90, targetPrice=130)
+        self.assertEqual(self.w.prepare(), 0)
+        rr = self.w.call()["meta"]["riskReward"]
         self.assertNotIn("ratio", rr)
-        self.assertIn("資料不足", rr["reason"])
+        self.assertTrue(rr["reason"].startswith("暫時讀不到：這一輪沒有抓到"), rr["reason"])
+        self.assertNotIn("不在清單上", rr["reason"])
 
     def test_the_ratio_reaches_both_the_message_and_the_report(self):
         self.w.ask(stopPrice=90, targetPrice=130)
@@ -1259,6 +1278,11 @@ class Anthropic(object):
         with open(os.environ["FAKE_RECORD"] + ".client", "w", encoding="utf-8") as fh:
             json.dump(k, fh, ensure_ascii=False)
         self.messages = _Messages()
+
+    def with_options(self, **k):
+        with open(os.environ["FAKE_RECORD"] + ".options", "w", encoding="utf-8") as fh:
+            json.dump(k, fh, ensure_ascii=False)
+        return self
 '''
 
 
@@ -1288,7 +1312,16 @@ class TestWorkflowTemplate(Base):
         if os.path.exists(os.path.join(d, "record.json.client")):
             with io.open(os.path.join(d, "record.json.client"), encoding="utf-8") as fh:
                 self.client_kwargs = json.load(fh)
+        self.client_options = None
+        if os.path.exists(os.path.join(d, "record.json.options")):
+            with io.open(os.path.join(d, "record.json.options"), encoding="utf-8") as fh:
+                self.client_options = json.load(fh)
         return resp, rec
+
+    def test_the_caller_never_retries_by_itself(self):
+        """規格寫「不重試」。官方 SDK 預設遇到連線錯誤、429、5xx 會自己再送（預設 2 次），要明寫 0 才關得掉。"""
+        self.run_caller("ok")
+        self.assertEqual(self.client_options, {"max_retries": 0})
 
     def test_the_caller_talks_to_one_fixed_host_whatever_the_environment_says(self):
         """2026-12-24 外部審查：呼叫 Claude API 的那一段只連一個寫死的主機。SDK 會讀環境變數 ANTHROPIC_BASE_URL，
@@ -1437,7 +1470,7 @@ class TestWorkflowTemplate(Base):
     def test_end_to_end_through_the_command_line(self):
         """照範本的順序真的跑一次命令列（公開資料用倉庫裡現成的；標的取清單上的第一個）。"""
         with io.open(os.path.join(ROOT, "data", "latest.json"), encoding="utf-8") as fh:
-            aid = sorted(k for k, v in json.load(fh)["assets"].items() if not v.get("estimateOf"))[0]
+            aid = sorted(k for k, v in json.load(fh)["assets"].items() if not v.get("estimateOf") and R.is_number(v.get("price")))[0]
         self.w.ask(target={"kind": "listed", "id": aid}, stopPrice=1, targetPrice=10 ** 9)
         script = os.path.join(HERE, "ai_report.py")
 

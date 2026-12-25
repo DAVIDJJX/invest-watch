@@ -672,14 +672,20 @@ def collect_symbol(private, target, today, work):
     return slim({"adhoc": result}), sym, None, None, dates
 
 
-def risk_reward(price, price_date, stop, goal):
+# 沒有現價就沒有比值；沒有的原因有兩種，不混成一句（三種狀態的定義在上面的 STATE_*）
+NO_PRICE_SYMBOL = "%s：不在清單上的代號沒有現價（試算只有週線的統計），這一版不算風險報酬比" % STATE_NA
+NO_PRICE_LISTED = "%s：這一輪沒有抓到這個標的的現價，算不出風險報酬比" % STATE_UNREAD
+
+
+def risk_reward(price, price_date, stop, goal, listed=True):
     """風險報酬比：只有使用者同時給了停損價與目標價才算，由程式算。回 None＝使用者沒有輸入。
-    現價要在兩個價位中間（停損價 < 現價 < 目標價）；不是的話寫原因、不印比值。"""
+    現價要在兩個價位中間（停損價 < 現價 < 目標價）；不是的話寫原因、不印比值。
+    沒有現價時：不在清單上的代號（listed=False）本來就沒有＝不適用；清單上的標的是這一輪沒抓到＝暫時讀不到。"""
     if stop is None or goal is None:
         return None
     out = {"label": LABEL_USER_INPUT, "stopPrice": stop, "targetPrice": goal, "price": price, "priceDate": price_date}
     if price is None:
-        out["reason"] = "資料不足：這個標的沒有現價可以比（不在清單上的代號只有週線的統計）"
+        out["reason"] = NO_PRICE_LISTED if listed else NO_PRICE_SYMBOL
         return out
     if not (stop < price < goal):
         out["reason"] = "不適用：停損價要低於現價、目標價要高於現價，才有這個比值"
@@ -838,7 +844,7 @@ def prepare(private, rid, work, now=None, paths=None):
             facts_text = json.dumps(facts, ensure_ascii=False)
             if len(facts_text) > FACTS_MAX_CHARS:
                 raise Reject("這個標的的數字一共 %d 個字元，超過上限 %d，沒有送出" % (len(facts_text), FACTS_MAX_CHARS))
-            rr = risk_reward(price, price_date, req["stopPrice"], req["targetPrice"])
+            rr = risk_reward(price, price_date, req["stopPrice"], req["targetPrice"], listed=req["target"]["kind"] == "listed")
         except Reject as e:
             rep = base_report(rid, req, now)             # 要求檔本身不對時 req 是 None：結果裡不照抄壞掉的內容
             rep.update({"status": STATUS_REJECTED, "reason": sanitize(e)})

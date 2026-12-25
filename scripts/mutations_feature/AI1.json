@@ -1150,5 +1150,41 @@
    "-k",
    "test_the_rules_say_what_the_report_must_never_do"
   ]
+ },
+ {
+  "id": "F-AI1-97",
+  "desc": "呼叫 API 的程式讓 SDK 照預設自己重試",
+  "file": "docs/ai-workflow.example.yml",
+  "old": ".with_options(max_retries=0)",
+  "new": "",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_the_caller_never_retries_by_itself"
+  ]
+ },
+ {
+  "id": "F-AI1-98",
+  "desc": "清單上的標的沒抓到現價，說成不在清單上",
+  "file": "scripts/ai_report.py",
+  "old": "listed=req[\"target\"][\"kind\"] == \"listed\")",
+  "new": "listed=False)",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_a_listed_asset_without_a_price_this_round_is_unreadable"
+  ]
+ },
+ {
+  "id": "F-AI1-99",
+  "desc": "不在清單上的代號沒有比值，狀態詞用回資料不足",
+  "file": "scripts/ai_report.py",
+  "old": "這一版不算風險報酬比\" % STATE_NA",
+  "new": "這一版不算風險報酬比\" % STATE_SHORT",
+  "tests": [
+   "scripts/test_ai_report.py",
+   "-k",
+   "test_a_symbol_outside_the_list_never_has_a_ratio_and_says_not_applicable"
+  ]
  }
 ]

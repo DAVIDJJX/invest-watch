@@ -62,7 +62,7 @@ jobs:
               with open(call_path, encoding="utf-8") as fh:
                   call = json.load(fh)
               try:
-                  client = anthropic.Anthropic(base_url=API_BASE_URL)   # 金鑰從環境變數 ANTHROPIC_API_KEY 來
+                  client = anthropic.Anthropic(base_url=API_BASE_URL).with_options(max_retries=0)   # 金鑰從環境變數 ANTHROPIC_API_KEY 來；SDK 預設會自己重試，這裡關掉
                   with client.messages.stream(
                       model=call["model"],
                       max_tokens=call["maxTokens"],
