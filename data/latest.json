@@ -1,10 +1,10 @@
 {
- "updatedAt": "2026-12-28T13:10:56+08:00",
- "updatedAtText": "2026-12-28 13:10",
+ "updatedAt": "2026-12-28T13:35:57+08:00",
+ "updatedAtText": "2026-12-28 13:35",
  "timezone": "Asia/Taipei (UTC+8)",
- "slot": "light",
- "slotLabel": "盤中更新（只更新現價）",
- "mode": "light",
+ "slot": "close",
+ "slotLabel": "收盤（台股收盤快報）",
+ "mode": "full",
  "summary": {
   "total": 16,
   "ok": 13,
@@ -15,7 +15,7 @@
    "gold_bar"
   ]
  },
- "requests": 11,
+ "requests": 19,
  "assets": {
   "gold_twd": {
    "id": "gold_twd",
@@ -43,8 +43,8 @@
    "lastAttemptAt": "2026-12-28T09:56:32+08:00",
    "lastSuccessAt": "2026-10-28T17:00:21+08:00",
    "freshness": "stale",
-   "lastDueAt": "2026-12-28T13:05:00+08:00",
-   "nextDueAt": "2026-12-28T13:30:00+08:00"
+   "lastDueAt": "2026-12-28T13:30:00+08:00",
+   "nextDueAt": "2026-12-28T14:00:00+08:00"
   },
   "gold_cny": {
    "id": "gold_cny",
@@ -72,8 +72,8 @@
    "lastAttemptAt": "2026-12-28T09:56:32+08:00",
    "lastSuccessAt": "2026-10-28T17:00:24+08:00",
    "freshness": "stale",
-   "lastDueAt": "2026-12-28T13:05:00+08:00",
-   "nextDueAt": "2026-12-28T13:30:00+08:00"
+   "lastDueAt": "2026-12-28T13:30:00+08:00",
+   "nextDueAt": "2026-12-28T14:00:00+08:00"
   },
   "gold_bar": {
    "id": "gold_bar",
@@ -156,10 +156,10 @@
    "decimals": 0,
    "priceLabel": "國際換算估算",
    "status": "ok",
-   "price": 3879.244693,
+   "price": 3866.335953,
    "prevClose": 3889.9511,
-   "change": -10.706407,
-   "changePct": -0.2752,
+   "change": -23.615147,
+   "changePct": -0.6071,
    "date": "2026-12-28",
    "points": 303,
    "spark": [
@@ -202,38 +202,38 @@
     3866.9814,
     3915.6608,
     3889.9511,
-    3879.2447
+    3866.336
    ],
-   "fetchedAt": "2026-12-28T13:10:45+08:00",
+   "fetchedAt": "2026-12-28T13:35:33+08:00",
    "error": null,
    "estimateOf": "gold_twd",
    "sourceLabel": "國際換算估算（不是台銀牌告）",
    "estimate": {
     "goldSymbol": "GC=F",
-    "goldUsd": 3630.5,
-    "goldAt": "2026-12-28T13:00:43+08:00",
+    "goldUsd": 3618.2,
+    "goldAt": "2026-12-28T13:25:20+08:00",
     "fxSymbol": "TWD=X",
-    "fx": 33.044,
-    "fxAt": "2026-12-28T13:10:41+08:00",
-    "skewMinutes": 10.0,
+    "fx": 33.046,
+    "fxAt": "2026-12-28T13:35:16+08:00",
+    "skewMinutes": 9.9,
     "maxSkewMinutes": 60,
     "calibration": 1.005767,
     "calibrationFrom": "2026-09-24",
     "calibrationTo": "2026-10-28",
     "calibrationDays": 20,
     "gramsPerTroyOunce": 31.1035,
-    "note": "金價取 12-28 13:00、匯率取 12-28 13:10（台北時間）"
+    "note": "金價取 12-28 13:25、匯率取 12-28 13:35（台北時間）"
    },
    "switchAfterTradingDays": 1,
    "typicalErrorPct": 0.6,
    "backfillThrough": "2026-11-10",
    "historyNote": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-28T13:10:45+08:00",
-   "lastSuccessAt": "2026-12-28T13:10:45+08:00",
+   "lastAttemptAt": "2026-12-28T13:35:33+08:00",
+   "lastSuccessAt": "2026-12-28T13:35:33+08:00",
    "freshness": "fresh",
-   "lastDueAt": "2026-12-28T13:10:00+08:00",
-   "nextDueAt": "2026-12-28T13:35:00+08:00"
+   "lastDueAt": "2026-12-28T13:35:00+08:00",
+   "nextDueAt": "2026-12-28T13:40:00+08:00"
   },
   "gold_cny_est": {
    "id": "gold_cny_est",
@@ -246,10 +246,10 @@
    "decimals": 2,
    "priceLabel": "國際換算估算",
    "status": "ok",
-   "price": 782.725885,
+   "price": 780.074038,
    "prevClose": 784.5364,
-   "change": -1.810515,
-   "changePct": -0.2308,
+   "change": -4.462362,
+   "changePct": -0.5688,
    "date": "2026-12-28",
    "points": 303,
    "spark": [
@@ -292,38 +292,38 @@
     781.1076,
     790.3536,
     784.5364,
-    782.7259
+    780.074
    ],
-   "fetchedAt": "2026-12-28T13:10:47+08:00",
+   "fetchedAt": "2026-12-28T13:35:35+08:00",
    "error": null,
    "estimateOf": "gold_cny",
    "sourceLabel": "國際換算估算（不是台銀牌告）",
    "estimate": {
     "goldSymbol": "GC=F",
-    "goldUsd": 3630.5,
-    "goldAt": "2026-12-28T13:00:43+08:00",
+    "goldUsd": 3618.2,
+    "goldAt": "2026-12-28T13:25:20+08:00",
     "fxSymbol": "CNY=X",
     "fx": 6.6836,
-    "fxAt": "2026-12-28T13:10:46+08:00",
-    "skewMinutes": 10.1,
+    "fxAt": "2026-12-28T13:35:20+08:00",
+    "skewMinutes": 10.0,
     "maxSkewMinutes": 60,
     "calibration": 1.003326,
     "calibrationFrom": "2026-09-24",
     "calibrationTo": "2026-10-28",
     "calibrationDays": 20,
     "gramsPerTroyOunce": 31.1035,
-    "note": "金價取 12-28 13:00、匯率取 12-28 13:10（台北時間）"
+    "note": "金價取 12-28 13:25、匯率取 12-28 13:35（台北時間）"
    },
    "switchAfterTradingDays": 1,
    "typicalErrorPct": 0.6,
    "backfillThrough": "2026-11-10",
    "historyNote": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-28T13:10:47+08:00",
-   "lastSuccessAt": "2026-12-28T13:10:47+08:00",
+   "lastAttemptAt": "2026-12-28T13:35:35+08:00",
+   "lastSuccessAt": "2026-12-28T13:35:35+08:00",
    "freshness": "fresh",
-   "lastDueAt": "2026-12-28T13:10:00+08:00",
-   "nextDueAt": "2026-12-28T13:35:00+08:00"
+   "lastDueAt": "2026-12-28T13:35:00+08:00",
+   "nextDueAt": "2026-12-28T13:40:00+08:00"
   },
   "gold_intl": {
    "id": "gold_intl",
@@ -336,14 +336,13 @@
    "decimals": 2,
    "priceLabel": "近月期貨",
    "status": "ok",
-   "price": 3603.3,
-   "prevClose": 3646.699951,
-   "change": -43.399951,
-   "changePct": -1.1901,
-   "date": "2026-12-27",
-   "points": 340,
+   "price": 3618.8,
+   "prevClose": 3603.3,
+   "change": 15.5,
+   "changePct": 0.4302,
+   "date": "2026-12-28",
+   "points": 341,
    "spark": [
-    4030.199951,
     4000.5,
     3885.300049,
     3886.300049,
@@ -382,18 +381,17 @@
     3607.300049,
     3618.600098,
     3646.699951,
-    3603.3
+    3603.3,
+    3618.8
    ],
-   "fetchedAt": "2026-12-28T11:30:58+08:00",
+   "fetchedAt": "2026-12-28T13:35:37+08:00",
    "error": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-28T11:30:58+08:00",
-   "lastSuccessAt": "2026-12-28T11:30:58+08:00",
-   "carriedOver": true,
-   "carriedReason": "cadence=full：只在完整更新抓，盤中的輕量更新沿用上次結果",
+   "lastAttemptAt": "2026-12-28T13:35:37+08:00",
+   "lastSuccessAt": "2026-12-28T13:35:37+08:00",
    "freshness": "fresh",
-   "lastDueAt": "2026-12-28T11:30:00+08:00",
-   "nextDueAt": "2026-12-28T13:35:00+08:00"
+   "lastDueAt": "2026-12-28T13:35:00+08:00",
+   "nextDueAt": "2026-12-28T15:30:00+08:00"
   },
   "twii": {
    "id": "twii",
@@ -406,10 +404,10 @@
    "decimals": 2,
    "priceLabel": "指數",
    "status": "ok",
-   "price": 37992.11,
+   "price": 37870.34,
    "prevClose": 38040.02,
-   "change": -47.91,
-   "changePct": -0.1259,
+   "change": -169.68,
+   "changePct": -0.4461,
    "date": "2026-12-28",
    "points": 327,
    "spark": [
@@ -452,21 +450,21 @@
     38667.49,
     37271.13,
     38040.02,
-    37992.11
+    37870.34
    ],
-   "fetchedAt": "2026-12-28T13:10:47+08:00",
+   "fetchedAt": "2026-12-28T13:35:42+08:00",
    "error": null,
    "open": 37965.71,
    "high": 38220.84,
    "low": 37208.29,
-   "quoteTime": "13:10:00",
+   "quoteTime": "13:33:00",
    "sourceNote": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-28T13:10:47+08:00",
-   "lastSuccessAt": "2026-12-28T13:10:47+08:00",
+   "lastAttemptAt": "2026-12-28T13:35:42+08:00",
+   "lastSuccessAt": "2026-12-28T13:35:42+08:00",
    "freshness": "fresh",
-   "lastDueAt": "2026-12-28T13:10:00+08:00",
-   "nextDueAt": "2026-12-28T13:35:00+08:00"
+   "lastDueAt": "2026-12-28T13:35:00+08:00",
+   "nextDueAt": "2026-12-28T13:40:00+08:00"
   },
   "tw2330": {
    "id": "tw2330",
@@ -479,10 +477,10 @@
    "decimals": 0,
    "priceLabel": "成交價",
    "status": "ok",
-   "price": 2125.0,
+   "price": 2120.0,
    "prevClose": 2120.0,
-   "change": 5.0,
-   "changePct": 0.2358,
+   "change": 0.0,
+   "changePct": 0.0,
    "date": "2026-12-28",
    "points": 326,
    "spark": [
@@ -525,21 +523,21 @@
     2145.0,
     2065.0,
     2120.0,
-    2125.0
+    2120.0
    ],
-   "fetchedAt": "2026-12-28T13:10:47+08:00",
+   "fetchedAt": "2026-12-28T13:35:45+08:00",
    "error": null,
    "open": 2100.0,
    "high": 2135.0,
    "low": 2090.0,
-   "quoteTime": "13:09:55",
+   "quoteTime": "13:30:00",
    "sourceNote": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-28T13:10:47+08:00",
-   "lastSuccessAt": "2026-12-28T13:10:47+08:00",
+   "lastAttemptAt": "2026-12-28T13:35:45+08:00",
+   "lastSuccessAt": "2026-12-28T13:35:45+08:00",
    "freshness": "fresh",
-   "lastDueAt": "2026-12-28T13:10:00+08:00",
-   "nextDueAt": "2026-12-28T13:35:00+08:00"
+   "lastDueAt": "2026-12-28T13:35:00+08:00",
+   "nextDueAt": "2026-12-28T13:40:00+08:00"
   },
   "tw00646": {
    "id": "tw00646",
@@ -552,10 +550,10 @@
    "decimals": 2,
    "priceLabel": "成交價",
    "status": "ok",
-   "price": 77.2,
+   "price": 77.15,
    "prevClose": 77.1,
-   "change": 0.1,
-   "changePct": 0.1297,
+   "change": 0.05,
+   "changePct": 0.0649,
    "date": "2026-12-28",
    "points": 327,
    "spark": [
@@ -598,21 +596,21 @@
     76.65,
     76.25,
     77.1,
-    77.2
+    77.15
    ],
-   "fetchedAt": "2026-12-28T13:10:47+08:00",
+   "fetchedAt": "2026-12-28T13:35:48+08:00",
    "error": null,
    "open": 77.25,
    "high": 77.3,
    "low": 77.1,
-   "quoteTime": "13:10:02",
-   "sourceNote": "該時點無成交，暫以當日最高最低均價顯示",
+   "quoteTime": "13:30:00",
+   "sourceNote": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-28T13:10:47+08:00",
-   "lastSuccessAt": "2026-12-28T13:10:47+08:00",
+   "lastAttemptAt": "2026-12-28T13:35:48+08:00",
+   "lastSuccessAt": "2026-12-28T13:35:48+08:00",
    "freshness": "fresh",
-   "lastDueAt": "2026-12-28T13:10:00+08:00",
-   "nextDueAt": "2026-12-28T13:35:00+08:00"
+   "lastDueAt": "2026-12-28T13:35:00+08:00",
+   "nextDueAt": "2026-12-28T13:40:00+08:00"
   },
   "tw00679b": {
    "id": "tw00679b",
@@ -625,10 +623,10 @@
    "decimals": 2,
    "priceLabel": "成交價",
    "status": "ok",
-   "price": 26.285,
+   "price": 26.25,
    "prevClose": 26.29,
-   "change": -0.005,
-   "changePct": -0.019,
+   "change": -0.04,
+   "changePct": -0.1521,
    "date": "2026-12-28",
    "points": 327,
    "spark": [
@@ -671,21 +669,21 @@
     26.35,
     26.27,
     26.290001,
-    26.285
+    26.25
    ],
-   "fetchedAt": "2026-12-28T13:10:47+08:00",
+   "fetchedAt": "2026-12-28T13:35:48+08:00",
    "error": null,
    "open": 26.29,
    "high": 26.35,
    "low": 26.22,
-   "quoteTime": "13:09:38",
-   "sourceNote": "該時點無成交，暫以當日最高最低均價顯示",
+   "quoteTime": "13:30:00",
+   "sourceNote": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-28T13:10:47+08:00",
-   "lastSuccessAt": "2026-12-28T13:10:47+08:00",
+   "lastAttemptAt": "2026-12-28T13:35:48+08:00",
+   "lastSuccessAt": "2026-12-28T13:35:48+08:00",
    "freshness": "fresh",
-   "lastDueAt": "2026-12-28T13:10:00+08:00",
-   "nextDueAt": "2026-12-28T13:35:00+08:00"
+   "lastDueAt": "2026-12-28T13:35:00+08:00",
+   "nextDueAt": "2026-12-28T13:40:00+08:00"
   },
   "nvda": {
    "id": "nvda",
@@ -746,14 +744,14 @@
     140.809998,
     141.83
    ],
-   "fetchedAt": "2026-12-28T13:10:49+08:00",
+   "fetchedAt": "2026-12-28T13:35:50+08:00",
    "error": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-28T13:10:49+08:00",
-   "lastSuccessAt": "2026-12-28T13:10:49+08:00",
+   "lastAttemptAt": "2026-12-28T13:35:50+08:00",
+   "lastSuccessAt": "2026-12-28T13:35:50+08:00",
    "freshness": "fresh",
-   "lastDueAt": "2026-12-28T13:10:00+08:00",
-   "nextDueAt": "2026-12-28T13:35:00+08:00"
+   "lastDueAt": "2026-12-28T13:35:00+08:00",
+   "nextDueAt": "2026-12-28T13:40:00+08:00"
   },
   "gspc": {
    "id": "gspc",
@@ -814,14 +812,14 @@
     7378.439941,
     7430.93
    ],
-   "fetchedAt": "2026-12-28T13:10:51+08:00",
+   "fetchedAt": "2026-12-28T13:35:52+08:00",
    "error": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-28T13:10:51+08:00",
-   "lastSuccessAt": "2026-12-28T13:10:51+08:00",
+   "lastAttemptAt": "2026-12-28T13:35:52+08:00",
+   "lastSuccessAt": "2026-12-28T13:35:52+08:00",
    "freshness": "fresh",
-   "lastDueAt": "2026-12-28T13:10:00+08:00",
-   "nextDueAt": "2026-12-28T13:35:00+08:00"
+   "lastDueAt": "2026-12-28T13:35:00+08:00",
+   "nextDueAt": "2026-12-28T13:40:00+08:00"
   },
   "btc": {
    "id": "btc",
@@ -834,10 +832,10 @@
    "decimals": 0,
    "priceLabel": "現價",
    "status": "ok",
-   "price": 48294.13,
+   "price": 48208.08,
    "prevClose": 50172.39,
-   "change": -1878.26,
-   "changePct": -3.7436,
+   "change": -1964.31,
+   "changePct": -3.9151,
    "date": "2026-12-28",
    "points": 400,
    "spark": [
@@ -880,16 +878,16 @@
     49856.128906,
     49297.644531,
     50172.39,
-    48294.13
+    48208.08
    ],
-   "fetchedAt": "2026-12-28T13:10:53+08:00",
+   "fetchedAt": "2026-12-28T13:35:54+08:00",
    "error": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-28T13:10:53+08:00",
-   "lastSuccessAt": "2026-12-28T13:10:53+08:00",
+   "lastAttemptAt": "2026-12-28T13:35:54+08:00",
+   "lastSuccessAt": "2026-12-28T13:35:54+08:00",
    "freshness": "fresh",
-   "lastDueAt": "2026-12-28T13:10:00+08:00",
-   "nextDueAt": "2026-12-28T13:35:00+08:00"
+   "lastDueAt": "2026-12-28T13:35:00+08:00",
+   "nextDueAt": "2026-12-28T13:40:00+08:00"
   },
   "wti": {
    "id": "wti",
@@ -902,10 +900,10 @@
    "decimals": 2,
    "priceLabel": "近月期貨",
    "status": "ok",
-   "price": 81.07,
+   "price": 80.97,
    "prevClose": 80.99,
-   "change": 0.08,
-   "changePct": 0.0988,
+   "change": -0.02,
+   "changePct": -0.0247,
    "date": "2026-12-28",
    "points": 356,
    "spark": [
@@ -948,16 +946,16 @@
     81.290001,
     80.93,
     80.99,
-    81.07
+    80.97
    ],
-   "fetchedAt": "2026-12-28T13:10:56+08:00",
+   "fetchedAt": "2026-12-28T13:35:56+08:00",
    "error": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-28T13:10:56+08:00",
-   "lastSuccessAt": "2026-12-28T13:10:56+08:00",
+   "lastAttemptAt": "2026-12-28T13:35:56+08:00",
+   "lastSuccessAt": "2026-12-28T13:35:56+08:00",
    "freshness": "fresh",
-   "lastDueAt": "2026-12-28T13:10:00+08:00",
-   "nextDueAt": "2026-12-28T13:35:00+08:00"
+   "lastDueAt": "2026-12-28T13:35:00+08:00",
+   "nextDueAt": "2026-12-28T13:40:00+08:00"
   },
   "fx_usd": {
    "id": "fx_usd",
@@ -1018,7 +1016,7 @@
     33.15,
     33.095
    ],
-   "fetchedAt": "2026-12-28T11:31:13+08:00",
+   "fetchedAt": "2026-12-28T13:35:57+08:00",
    "error": null,
    "spotBuy": 32.995,
    "spotSell": 33.095,
@@ -1027,13 +1025,11 @@
    "historyNote": "FinMind 還沒有比 2026-12-24 更新的資料（當天那一筆要等它發布），這一輪沒有新增歷史點",
    "sourceLabel": "台銀每日匯率（經 FinMind）",
    "source": "cloud",
-   "lastAttemptAt": "2026-12-28T11:31:13+08:00",
-   "lastSuccessAt": "2026-12-28T11:31:13+08:00",
-   "carriedOver": true,
-   "carriedReason": "cadence=full：只在完整更新抓，盤中的輕量更新沿用上次結果",
+   "lastAttemptAt": "2026-12-28T13:35:57+08:00",
+   "lastSuccessAt": "2026-12-28T13:35:57+08:00",
    "freshness": "fresh",
-   "lastDueAt": "2026-12-28T11:30:00+08:00",
-   "nextDueAt": "2026-12-28T13:35:00+08:00"
+   "lastDueAt": "2026-12-28T13:35:00+08:00",
+   "nextDueAt": "2026-12-28T15:30:00+08:00"
   },
   "fx_cny": {
    "id": "fx_cny",
@@ -1094,7 +1090,7 @@
     4.958,
     4.968
    ],
-   "fetchedAt": "2026-12-28T11:31:14+08:00",
+   "fetchedAt": "2026-12-28T13:35:57+08:00",
    "error": null,
    "spotBuy": 4.918,
    "spotSell": 4.968,
@@ -1103,25 +1099,23 @@
    "historyNote": "FinMind 還沒有比 2026-12-24 更新的資料（當天那一筆要等它發布），這一輪沒有新增歷史點",
    "sourceLabel": "台銀每日匯率（經 FinMind）",
    "source": "cloud",
-   "lastAttemptAt": "2026-12-28T11:31:14+08:00",
-   "lastSuccessAt": "2026-12-28T11:31:14+08:00",
-   "carriedOver": true,
-   "carriedReason": "cadence=full：只在完整更新抓，盤中的輕量更新沿用上次結果",
+   "lastAttemptAt": "2026-12-28T13:35:57+08:00",
+   "lastSuccessAt": "2026-12-28T13:35:57+08:00",
    "freshness": "fresh",
-   "lastDueAt": "2026-12-28T11:30:00+08:00",
-   "nextDueAt": "2026-12-28T13:35:00+08:00"
+   "lastDueAt": "2026-12-28T13:35:00+08:00",
+   "nextDueAt": "2026-12-28T15:30:00+08:00"
   }
  },
  "sources": {
   "cloud": {
-   "runAt": "2026-12-28T13:10:56+08:00",
-   "slot": "light",
-   "mode": "light",
+   "runAt": "2026-12-28T13:35:57+08:00",
+   "slot": "close",
+   "mode": "full",
    "ok": 13,
    "error": 0,
-   "requests": 8,
+   "requests": 16,
    "ageMinutes": 0,
-   "nextDueAt": "2026-12-28T13:35:00+08:00",
+   "nextDueAt": "2026-12-28T13:40:00+08:00",
    "status": "ok"
   },
   "local": {
@@ -1131,8 +1125,8 @@
    "ok": 0,
    "error": 3,
    "requests": 3,
-   "ageMinutes": 194,
-   "nextDueAt": "2026-12-28T13:30:00+08:00",
+   "ageMinutes": 219,
+   "nextDueAt": "2026-12-28T14:00:00+08:00",
    "status": "ok"
   }
  }
