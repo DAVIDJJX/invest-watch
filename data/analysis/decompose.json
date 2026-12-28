@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-25T15:31:12+08:00",
+ "generatedAt": "2026-12-28T15:31:11+08:00",
  "slot": "review",
  "labels": {
   "估算": "由公式或不同時點的資料推算出來的值，不是任何來源直接給的數字",
@@ -4011,8 +4011,8 @@
     "lastDate": "2026-10-28"
    },
    "gold_intl": {
-    "points": 339,
-    "lastDate": "2026-12-24"
+    "points": 341,
+    "lastDate": "2026-12-28"
    },
    "fx_usd": {
     "points": 400,
@@ -5502,16 +5502,16 @@
   },
   "inputs": {
    "tw00646": {
-    "bars": 576,
-    "lastBar": "2026-12-14"
+    "bars": 577,
+    "lastBar": "2026-12-21"
    },
    "gspc": {
-    "bars": 2972,
-    "lastBar": "2026-12-14"
+    "bars": 2973,
+    "lastBar": "2026-12-21"
    },
    "fx_usd": {
-    "bars": 1083,
-    "lastBar": "2026-12-18"
+    "bars": 1084,
+    "lastBar": "2026-12-24"
    }
   }
  },
@@ -5526,45 +5526,34 @@
   "windows": {
    "1y": {
     "weeks": 52,
-    "from": "2025-12-12",
-    "through": "2026-12-18",
-    "rCnyTwdPct": 11.679,
-    "rUsdTwdPct": 6.242,
-    "rUsdCnyPct": -4.997,
-    "combinedPct": 11.83,
-    "residualPct": -0.151
+    "from": "2025-12-19",
+    "through": "2026-12-24",
+    "rCnyTwdPct": 10.31,
+    "rUsdTwdPct": 4.788,
+    "rUsdCnyPct": -4.762,
+    "combinedPct": 10.028,
+    "residualPct": 0.282
    },
    "3y": {
     "weeks": 156,
-    "from": "2023-12-08",
-    "through": "2026-12-18",
-    "rCnyTwdPct": 12.751,
-    "rUsdTwdPct": 5.531,
-    "rUsdCnyPct": -6.378,
-    "combinedPct": 12.72,
-    "residualPct": 0.031
+    "from": "2023-12-15",
+    "through": "2026-12-24",
+    "rCnyTwdPct": 12.494,
+    "rUsdTwdPct": 5.795,
+    "rUsdCnyPct": -5.167,
+    "combinedPct": 11.558,
+    "residualPct": 0.936
    }
   },
   "summary52": {
    "n": 52,
-   "from": "2025-12-19",
-   "through": "2026-12-18",
+   "from": "2025-12-26",
+   "through": "2026-12-24",
    "medianPct": 0.004,
    "minPct": -0.496,
    "maxPct": 0.332
   },
   "weekly": [
-   {
-    "week": "2026-06-22",
-    "dCny": "2026-06-26",
-    "cnyTwdMid": 4.683,
-    "dUsd": "2026-06-26",
-    "usdTwdMid": 31.875,
-    "dUsdCny": "2026-06-22",
-    "usdCny": 6.79,
-    "implied": 4.6944,
-    "residualPct": -0.243
-   },
    {
     "week": "2026-06-29",
     "dCny": "2026-07-03",
@@ -5839,20 +5828,31 @@
     "usdCny": 6.7052,
     "implied": 4.9372,
     "residualPct": -0.065
+   },
+   {
+    "week": "2026-12-21",
+    "dCny": "2026-12-24",
+    "cnyTwdMid": 4.943,
+    "dUsd": "2026-12-24",
+    "usdTwdMid": 33.045,
+    "dUsdCny": "2026-12-21",
+    "usdCny": 6.7052,
+    "implied": 4.9283,
+    "residualPct": 0.299
    }
   ],
   "inputs": {
    "fx_cny": {
-    "bars": 722,
-    "lastBar": "2026-12-18"
+    "bars": 723,
+    "lastBar": "2026-12-24"
    },
    "fx_usd": {
-    "bars": 1083,
-    "lastBar": "2026-12-18"
+    "bars": 1084,
+    "lastBar": "2026-12-24"
    },
    "usdcny": {
-    "bars": 1300,
-    "lastBar": "2026-12-14"
+    "bars": 1301,
+    "lastBar": "2026-12-21"
    }
   }
  }
