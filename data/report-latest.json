@@ -1,14 +1,14 @@
 {
  "date": "2026-12-31",
- "slot": "midmorning",
- "slotLabel": "午前（盤中整理）",
- "title": "午前：盤中整理",
- "generatedAt": "2026-12-31T11:31:16+08:00",
- "generatedAtText": "2026-12-31 11:31",
+ "slot": "close",
+ "slotLabel": "收盤（台股收盤快報）",
+ "title": "收盤：台股收盤快報",
+ "generatedAt": "2026-12-31T13:35:54+08:00",
+ "generatedAtText": "2026-12-31 13:35",
  "market": {
   "date": "2026-12-31",
   "twTradingDay": true,
-  "twPhase": "open",
+  "twPhase": "closed",
   "twNote": null,
   "goldQuoteTime": null,
   "goldQuoteDate": null,
@@ -31,7 +31,7 @@
   {
    "type": "quotes",
    "id": "tw",
-   "title": "台股盤中",
+   "title": "台股收盤快報",
    "items": [
     {
      "id": "twii",
@@ -40,31 +40,31 @@
      "currency": "TWD",
      "unit": "點",
      "priceLabel": "指數",
-     "price": 38926.84,
-     "priceText": "38,926.84",
-     "change": -149.07,
-     "changeText": "-149.07",
-     "changePct": -0.3815,
-     "changePctText": "-0.38%",
+     "price": 38835.27,
+     "priceText": "38,835.27",
+     "change": -240.64,
+     "changeText": "-240.64",
+     "changePct": -0.6158,
+     "changePctText": "-0.62%",
      "dir": "down",
      "date": "2026-12-31",
-     "text": "台股加權指數 38,926.84 下跌（-0.38%）",
+     "text": "台股加權指數 38,835.27 下跌（-0.62%）",
      "extra": [
       {
        "k": "報價時間",
-       "v": "11:30:00"
+       "v": "13:33:00"
       }
      ],
      "compare": {
       "label": "今早",
       "before": 38803.61,
       "beforeText": "38,803.61",
-      "diff": 123.22999999999593,
-      "diffText": "123.23",
-      "diffPct": 0.317573545347961,
-      "diffPctText": "+0.32%",
+      "diff": 31.659999999996217,
+      "diffText": "31.66",
+      "diffPct": 0.08159034687751016,
+      "diffPctText": "+0.08%",
       "dir": "up",
-      "text": "與今早相比上漲 123.23（0.32%）"
+      "text": "與今早相比上漲 31.66（0.08%）"
      }
     },
     {
@@ -74,31 +74,31 @@
      "currency": "TWD",
      "unit": "元",
      "priceLabel": "成交價",
-     "price": 2147.5,
-     "priceText": "2,148",
-     "change": -27.5,
-     "changeText": "-28",
-     "changePct": -1.2644,
-     "changePctText": "-1.26%",
+     "price": 2150.0,
+     "priceText": "2,150",
+     "change": -25.0,
+     "changeText": "-25",
+     "changePct": -1.1494,
+     "changePctText": "-1.15%",
      "dir": "down",
      "date": "2026-12-31",
-     "text": "台積電 2330 2,148 下跌（-1.26%）",
+     "text": "台積電 2330 2,150 下跌（-1.15%）",
      "extra": [
       {
        "k": "報價時間",
-       "v": "11:30:05"
+       "v": "13:30:00"
       }
      ],
      "compare": {
       "label": "今早",
       "before": 2145.0,
       "beforeText": "2,145",
-      "diff": 2.5,
-      "diffText": "2",
-      "diffPct": 0.11655011655011654,
-      "diffPctText": "+0.12%",
+      "diff": 5.0,
+      "diffText": "5",
+      "diffPct": 0.2331002331002331,
+      "diffPctText": "+0.23%",
       "dir": "up",
-      "text": "與今早相比上漲 2（0.12%）"
+      "text": "與今早相比上漲 5（0.23%）"
      }
     },
     {
@@ -108,191 +108,40 @@
      "currency": "TWD",
      "unit": "元",
      "priceLabel": "成交價",
-     "price": 76.45,
-     "priceText": "76.45",
-     "change": -0.65,
-     "changeText": "-0.65",
-     "changePct": -0.8431,
-     "changePctText": "-0.84%",
+     "price": 76.35,
+     "priceText": "76.35",
+     "change": -0.75,
+     "changeText": "-0.75",
+     "changePct": -0.9728,
+     "changePctText": "-0.97%",
      "dir": "down",
      "date": "2026-12-31",
-     "text": "元大 S&P500 00646 76.45 下跌（-0.84%）",
+     "text": "元大 S&P500 00646 76.35 下跌（-0.97%）",
      "extra": [
       {
        "k": "報價時間",
-       "v": "11:29:59"
+       "v": "13:30:00"
       }
      ],
      "compare": {
       "label": "今早",
       "before": 76.475,
       "beforeText": "76.47",
-      "diff": -0.024999999999991473,
-      "diffText": "-0.02",
-      "diffPct": -0.03269042170642887,
-      "diffPctText": "-0.03%",
+      "diff": -0.125,
+      "diffText": "-0.12",
+      "diffPct": -0.16345210853220007,
+      "diffPctText": "-0.16%",
       "dir": "down",
-      "text": "與今早相比下跌 0.02（0.03%）"
+      "text": "與今早相比下跌 0.12（0.16%）"
      }
     }
    ],
-   "subtitle": "台股盤中即時報價。　（已和今早的晨報做比較）"
-  },
-  {
-   "type": "quotes",
-   "id": "bot",
-   "title": "金價與匯率",
-   "items": [
-    {
-     "id": "gold_twd",
-     "name": "黃金存摺（台幣）",
-     "status": "error",
-     "currency": "TWD",
-     "unit": "元 / 公克",
-     "priceLabel": "本行賣出",
-     "error": "台銀要求瀏覽器驗證（回傳驗證頁），程式過不了，本輪不再重試。",
-     "errorAt": "2026-12-30T22:09:05+08:00",
-     "lastGoodText": "上次成功 2026-10-28：4,255",
-     "text": "資料更新失敗，這一項沒有今天的價格。"
-    },
-    {
-     "id": "gold_cny",
-     "name": "黃金存摺（人民幣）",
-     "status": "error",
-     "currency": "CNY",
-     "unit": "人民幣 / 公克",
-     "priceLabel": "本行賣出",
-     "error": "台銀要求瀏覽器驗證（回傳驗證頁），程式過不了，本輪不再重試。",
-     "errorAt": "2026-12-30T22:09:05+08:00",
-     "lastGoodText": "上次成功 2026-10-28：869.20",
-     "text": "資料更新失敗，這一項沒有今天的價格。"
-    },
-    {
-     "id": "gold_bar",
-     "name": "台銀實體黃金條塊",
-     "status": "error",
-     "currency": "TWD",
-     "unit": "元",
-     "priceLabel": "本行賣出",
-     "error": "台銀要求瀏覽器驗證（回傳驗證頁），程式過不了，本輪不再重試。",
-     "errorAt": "2026-12-30T22:09:05+08:00",
-     "text": "資料更新失敗，這一項沒有今天的價格。"
-    },
-    {
-     "id": "fx_usd",
-     "name": "美元 / 台幣",
-     "status": "ok",
-     "currency": "TWD",
-     "unit": "台幣 / 1 美元",
-     "priceLabel": "即期賣出",
-     "price": 33.11,
-     "priceText": "33.110",
-     "change": 0.03,
-     "changeText": "0.030",
-     "changePct": 0.0907,
-     "changePctText": "+0.09%",
-     "dir": "up",
-     "date": "2026-12-30",
-     "text": "美元 / 台幣 33.110 上漲（+0.09%）",
-     "extra": [
-      {
-       "k": "即期買入",
-       "v": "33.010"
-      },
-      {
-       "k": "即期賣出",
-       "v": "33.110"
-      },
-      {
-       "k": "現金買入",
-       "v": "32.660"
-      },
-      {
-       "k": "現金賣出",
-       "v": "33.330"
-      },
-      {
-       "k": "資料來源",
-       "v": "台銀每日匯率（經 FinMind）"
-      },
-      {
-       "k": "資料日期",
-       "v": "2026-12-30"
-      }
-     ],
-     "compare": {
-      "label": "今早",
-      "before": 33.11,
-      "beforeText": "33.110",
-      "diff": 0.0,
-      "diffText": "0.000",
-      "diffPct": 0.0,
-      "diffPctText": "+0.00%",
-      "dir": "flat",
-      "text": "與今早相同，沒有變動。"
-     }
-    },
-    {
-     "id": "fx_cny",
-     "name": "人民幣 / 台幣",
-     "status": "ok",
-     "currency": "TWD",
-     "unit": "台幣 / 1 人民幣",
-     "priceLabel": "即期賣出",
-     "price": 4.987,
-     "priceText": "4.987",
-     "change": 0.013,
-     "changeText": "0.013",
-     "changePct": 0.2614,
-     "changePctText": "+0.26%",
-     "dir": "up",
-     "date": "2026-12-30",
-     "text": "人民幣 / 台幣 4.987 上漲（+0.26%）",
-     "extra": [
-      {
-       "k": "即期買入",
-       "v": "4.937"
-      },
-      {
-       "k": "即期賣出",
-       "v": "4.987"
-      },
-      {
-       "k": "現金買入",
-       "v": "4.865"
-      },
-      {
-       "k": "現金賣出",
-       "v": "5.027"
-      },
-      {
-       "k": "資料來源",
-       "v": "台銀每日匯率（經 FinMind）"
-      },
-      {
-       "k": "資料日期",
-       "v": "2026-12-30"
-      }
-     ],
-     "compare": {
-      "label": "今早",
-      "before": 4.987,
-      "beforeText": "4.987",
-      "diff": 0.0,
-      "diffText": "0.000",
-      "diffPct": 0.0,
-      "diffPctText": "+0.00%",
-      "dir": "flat",
-      "text": "與今早相同，沒有變動。"
-     }
-    }
-   ],
-   "subtitle": "台銀今日尚未掛牌（或今日無掛牌），以下是最近一次掛牌的牌價。"
+   "subtitle": "台股已收盤，以下是今日收盤價。　（已和今早的晨報做比較）"
   },
   {
    "type": "notes",
    "id": "observations",
-   "title": "盤中觀察",
+   "title": "收盤觀察",
    "subtitle": "以下每一句都是依固定規則自動產生的客觀描述，不是投資建議。",
    "items": [
     {
@@ -323,7 +172,7 @@
     {
      "level": "down",
      "id": "tw00679b",
-     "text": "元大美債20年 00679B 的 RSI(14) 為 29.4，進入一般所稱的超賣區（30 以下）。這只是指標描述，不代表該買。"
+     "text": "元大美債20年 00679B 的 RSI(14) 為 28.4，進入一般所稱的超賣區（30 以下）。這只是指標描述，不代表該買。"
     },
     {
      "level": "down",
@@ -333,7 +182,12 @@
     {
      "level": "up",
      "id": "btc",
-     "text": "比特幣 今天上漲 4.35%，變動幅度較大。"
+     "text": "比特幣 今天上漲 5.19%，變動幅度較大。"
+    },
+    {
+     "level": "up",
+     "id": "wti",
+     "text": "WTI 原油 今天上漲 3.71%，變動幅度較大。"
     },
     {
      "level": "up",
@@ -354,15 +208,15 @@
   }
  ],
  "quoteSnapshot": {
-  "gold_intl": 3580.3,
-  "twii": 38926.84,
-  "tw2330": 2147.5,
-  "tw00646": 76.45,
-  "tw00679b": 25.95,
+  "gold_intl": 3588.0,
+  "twii": 38835.27,
+  "tw2330": 2150.0,
+  "tw00646": 76.35,
+  "tw00679b": 25.9,
   "nvda": 136.67,
   "gspc": 7331.44,
-  "btc": 50798.86,
-  "wti": 78.88,
+  "btc": 51206.35,
+  "wti": 79.19,
   "fx_usd": 33.11,
   "fx_cny": 4.987
  },
@@ -383,6 +237,6 @@
  "producedBy": {
   "host": "github-actions",
   "event": "workflow_dispatch",
-  "runId": "52894340073"
+  "runId": "52909573371"
  }
 }
