@@ -1,7 +1,7 @@
 {
  "source": "cloud",
- "runAt": "2026-12-31T08:00:40+08:00",
- "runAtText": "2026-12-31 08:00",
+ "runAt": "2026-12-31T08:11:19+08:00",
+ "runAtText": "2026-12-31 08:11",
  "timezone": "Asia/Taipei (UTC+8)",
  "slot": "light",
  "slotLabel": "盤中更新（只更新現價）",
@@ -94,7 +94,9 @@
    "historyNote": null,
    "source": "cloud",
    "lastAttemptAt": "2026-12-31T08:00:22+08:00",
-   "lastSuccessAt": "2026-12-31T08:00:22+08:00"
+   "lastSuccessAt": "2026-12-31T08:00:22+08:00",
+   "carriedOver": true,
+   "carriedReason": "金價與匯率的報價時刻相差 65 分鐘（上限 60 分鐘），這一輪不算估算，沿用上一次"
   },
   "gold_cny_est": {
    "id": "gold_cny_est",
@@ -155,7 +157,7 @@
     767.8971,
     758.5625
    ],
-   "fetchedAt": "2026-12-31T08:00:24+08:00",
+   "fetchedAt": "2026-12-31T08:11:03+08:00",
    "error": null,
    "estimateOf": "gold_cny",
    "sourceLabel": "國際換算估算（不是台銀牌告）",
@@ -180,8 +182,8 @@
    "backfillThrough": "2026-11-10",
    "historyNote": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-31T08:00:24+08:00",
-   "lastSuccessAt": "2026-12-31T08:00:24+08:00"
+   "lastAttemptAt": "2026-12-31T08:11:03+08:00",
+   "lastSuccessAt": "2026-12-31T08:11:03+08:00"
   },
   "gold_intl": {
    "id": "gold_intl",
@@ -309,12 +311,12 @@
     38774.44,
     39075.91
    ],
-   "fetchedAt": "2026-12-31T08:00:26+08:00",
+   "fetchedAt": "2026-12-31T08:11:05+08:00",
    "error": null,
    "sourceNote": "證交所即時報價無回應，改用 Yahoo 備援報價",
    "source": "cloud",
-   "lastAttemptAt": "2026-12-31T08:00:26+08:00",
-   "lastSuccessAt": "2026-12-31T08:00:26+08:00"
+   "lastAttemptAt": "2026-12-31T08:11:05+08:00",
+   "lastSuccessAt": "2026-12-31T08:11:05+08:00"
   },
   "tw2330": {
    "id": "tw2330",
@@ -375,12 +377,12 @@
     2140.0,
     2175.0
    ],
-   "fetchedAt": "2026-12-31T08:00:28+08:00",
+   "fetchedAt": "2026-12-31T08:11:07+08:00",
    "error": null,
    "sourceNote": "證交所即時報價無回應，改用 Yahoo 備援報價",
    "source": "cloud",
-   "lastAttemptAt": "2026-12-31T08:00:28+08:00",
-   "lastSuccessAt": "2026-12-31T08:00:28+08:00"
+   "lastAttemptAt": "2026-12-31T08:11:07+08:00",
+   "lastSuccessAt": "2026-12-31T08:11:07+08:00"
   },
   "tw00646": {
    "id": "tw00646",
@@ -441,12 +443,12 @@
     77.3,
     77.1
    ],
-   "fetchedAt": "2026-12-31T08:00:30+08:00",
+   "fetchedAt": "2026-12-31T08:11:09+08:00",
    "error": null,
    "sourceNote": "證交所即時報價無回應，改用 Yahoo 備援報價",
    "source": "cloud",
-   "lastAttemptAt": "2026-12-31T08:00:30+08:00",
-   "lastSuccessAt": "2026-12-31T08:00:30+08:00"
+   "lastAttemptAt": "2026-12-31T08:11:09+08:00",
+   "lastSuccessAt": "2026-12-31T08:11:09+08:00"
   },
   "tw00679b": {
    "id": "tw00679b",
@@ -507,12 +509,12 @@
     26.08,
     26.07
    ],
-   "fetchedAt": "2026-12-31T08:00:32+08:00",
+   "fetchedAt": "2026-12-31T08:11:11+08:00",
    "error": null,
    "sourceNote": "證交所即時報價無回應，改用 Yahoo 備援報價",
    "source": "cloud",
-   "lastAttemptAt": "2026-12-31T08:00:32+08:00",
-   "lastSuccessAt": "2026-12-31T08:00:32+08:00"
+   "lastAttemptAt": "2026-12-31T08:11:11+08:00",
+   "lastSuccessAt": "2026-12-31T08:11:11+08:00"
   },
   "nvda": {
    "id": "nvda",
@@ -573,11 +575,11 @@
     140.110001,
     136.67
    ],
-   "fetchedAt": "2026-12-31T08:00:34+08:00",
+   "fetchedAt": "2026-12-31T08:11:13+08:00",
    "error": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-31T08:00:34+08:00",
-   "lastSuccessAt": "2026-12-31T08:00:34+08:00"
+   "lastAttemptAt": "2026-12-31T08:11:13+08:00",
+   "lastSuccessAt": "2026-12-31T08:11:13+08:00"
   },
   "gspc": {
    "id": "gspc",
@@ -638,11 +640,11 @@
     7393.399902,
     7331.44
    ],
-   "fetchedAt": "2026-12-31T08:00:36+08:00",
+   "fetchedAt": "2026-12-31T08:11:15+08:00",
    "error": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-31T08:00:36+08:00",
-   "lastSuccessAt": "2026-12-31T08:00:36+08:00"
+   "lastAttemptAt": "2026-12-31T08:11:15+08:00",
+   "lastSuccessAt": "2026-12-31T08:11:15+08:00"
   },
   "btc": {
    "id": "btc",
@@ -655,10 +657,10 @@
    "decimals": 0,
    "priceLabel": "現價",
    "status": "ok",
-   "price": 50005.75,
+   "price": 49985.27,
    "prevClose": 48679.63,
-   "change": 1326.12,
-   "changePct": 2.7242,
+   "change": 1305.64,
+   "changePct": 2.6821,
    "date": "2026-12-31",
    "points": 400,
    "spark": [
@@ -701,13 +703,13 @@
     48965.03125,
     48033.078125,
     48679.63,
-    50005.75
+    49985.27
    ],
-   "fetchedAt": "2026-12-31T08:00:38+08:00",
+   "fetchedAt": "2026-12-31T08:11:17+08:00",
    "error": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-31T08:00:38+08:00",
-   "lastSuccessAt": "2026-12-31T08:00:38+08:00"
+   "lastAttemptAt": "2026-12-31T08:11:17+08:00",
+   "lastSuccessAt": "2026-12-31T08:11:17+08:00"
   },
   "wti": {
    "id": "wti",
@@ -768,11 +770,11 @@
     78.93,
     78.05
    ],
-   "fetchedAt": "2026-12-31T08:00:40+08:00",
+   "fetchedAt": "2026-12-31T08:11:19+08:00",
    "error": null,
    "source": "cloud",
-   "lastAttemptAt": "2026-12-31T08:00:40+08:00",
-   "lastSuccessAt": "2026-12-31T08:00:40+08:00"
+   "lastAttemptAt": "2026-12-31T08:11:19+08:00",
+   "lastSuccessAt": "2026-12-31T08:11:19+08:00"
   },
   "fx_usd": {
    "id": "fx_usd",
