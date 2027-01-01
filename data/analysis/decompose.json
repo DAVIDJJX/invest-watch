@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-31T15:31:07+08:00",
+ "generatedAt": "2027-01-01T15:31:07+08:00",
  "slot": "review",
  "labels": {
   "估算": "由公式或不同時點的資料推算出來的值，不是任何來源直接給的數字",
@@ -4016,7 +4016,7 @@
    },
    "fx_usd": {
     "points": 400,
-    "lastDate": "2026-12-30",
+    "lastDate": "2026-12-31",
     "originNote": "原始出處：臺灣銀行牌告匯率（每日一筆，經 FinMind TaiwanExchangeRate 取得）"
    }
   }
@@ -5482,23 +5482,34 @@
     "rFxPct": 1.476,
     "combinedPct": -2.313,
     "residualPct": -0.804
+   },
+   {
+    "month": "2026-12",
+    "d646": "2026-12-21",
+    "r646Pct": 1.248,
+    "dGspc": "2026-12-21",
+    "rGspcPct": 1.834,
+    "dFx": "2026-12-24",
+    "rFxPct": 0.257,
+    "combinedPct": 2.097,
+    "residualPct": -0.849
    }
   ],
   "summaryLast12": {
    "months": 12,
-   "from": "2025-12",
-   "through": "2026-11",
-   "residualSumPct": 1.272,
-   "residualMeanPct": 0.106,
-   "residualStdPct": 1.061
+   "from": "2026-01",
+   "through": "2026-12",
+   "residualSumPct": -0.114,
+   "residualMeanPct": -0.01,
+   "residualStdPct": 1.085
   },
   "summaryAll": {
-   "months": 132,
+   "months": 133,
    "from": "2015-12",
-   "through": "2026-11",
-   "residualSumPct": 7.233,
-   "residualMeanPct": 0.055,
-   "residualStdPct": 2.301
+   "through": "2026-12",
+   "residualSumPct": 6.384,
+   "residualMeanPct": 0.048,
+   "residualStdPct": 2.294
   },
   "inputs": {
    "tw00646": {
