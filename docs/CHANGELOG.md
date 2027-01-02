@@ -785,7 +785,7 @@ git revert -m 1 <第二次合併的 commit> && git revert -m 1 3782bbe && git pu
 - 第一次合併（三個只讀的工具檔）：`git revert -m 1 3782bbe && git push`。沒有任何正式流程引用這三個檔，退回不影響抓取、排程與網站。
 - 標籤 `stopA0` 打在分支上第二次合併前的最後一個 commit（`git log --oneline stopA0 -1` 可查）。
 
-## 2026-12-23 · 停點 AI1 請 Claude 分析（雲端施工、接收模式；私人 workflow 需新增）
+## 2026-12-23 · 停點 AI1 請 Claude 分析（雲端施工、接收模式；私人 workflow 需新增；2027-01-02 合併 1f5c1ff）
 
 分析分頁最下面多一段「請 Claude 分析」：選一個標的與大腦、按送出，使用者**自己私人倉庫**的 workflow 呼叫 Claude API，把一份只列事實與要考慮的點的白話報告寫回私人倉庫，分析分頁讀回來顯示。**報告不下進出的指令、不給合計的評等、不自己生價位；公開倉庫不存任何代號、日誌、要求、報告或金鑰。** 這一包是公開倉庫的這一半：純計算的 `scripts/ai_report.py`、分析頁的 `js/ask.js`、兩份給私人倉庫用的範本。排程、公開倉庫的 workflow、資料檔、`assets.json`、`net_policy.py`、`js/storage.js`、`js/analysis.js` 一個字都沒動。做法與規則寫在 `docs/ANALYSIS.md` 5.15。
 
@@ -876,7 +876,7 @@ git revert -m 1 <第二次合併的 commit> && git revert -m 1 3782bbe && git pu
 **怎麼退回**
 
 - 合併前：分支還沒進 main，不必退。
-- 合併後：主目錄 `git revert -m 1 <合併的 commit> && git push --no-verify`（請 David 在主目錄的終端機下，要加 `--no-verify`；不改寫歷史、不刪標籤）。退回後分析分頁沒有那一段。私人倉庫的 workflow、設定檔、金鑰與已經產生的報告都還在；之後如果還有要求檔進來，workflow 會因為公開倉庫沒有 `ai_report.py` 而失敗，不會呼叫 API、不花錢。要連私人倉庫那一半也停掉，刪掉私人倉庫的 `.github/workflows/ai-analyze.yml` 與 Secret 即可。`scripts/mutations_feature/AI1.json` 跟著消失；排程、其他 workflow、資料檔不受影響。
+- 合併後：主目錄 `git revert -m 1 1f5c1ff && git push --no-verify`（請 David 在主目錄的終端機下，要加 `--no-verify`；不改寫歷史、不刪標籤）。退回後分析分頁沒有那一段。私人倉庫的 workflow、設定檔、金鑰與已經產生的報告都還在；之後如果還有要求檔進來，workflow 會因為公開倉庫沒有 `ai_report.py` 而失敗，不會呼叫 API、不花錢。要連私人倉庫那一半也停掉，刪掉私人倉庫的 `.github/workflows/ai-analyze.yml` 與 Secret 即可。`scripts/mutations_feature/AI1.json` 跟著消失；排程、其他 workflow、資料檔不受影響。
 
 ## 2026-12-20 · 停點 FS1 個股財報事實＋EPS 推算（雲端施工、接收模式；2026-12-23 合併 195cae7）
 
