@@ -24,9 +24,9 @@
 }());
 </script>
 <meta name="robots" content="noindex">
-<meta name="description" content="分析：總覽表、換匯助手、風險總表、相關矩陣、成本、個股財報、拆解，以及只在瀏覽器裡算的集中度與私人倉庫的試算清單。">
+<meta name="description" content="分析：總覽表、換匯助手、風險總表、相關矩陣、成本、個股財報、拆解，以及只在瀏覽器裡算的集中度、私人倉庫的試算清單與請 Claude 分析。">
 <title>分析 — InvestWatch</title>
-<link rel="stylesheet" href="css/style.css?v=20261222-1">
+<link rel="stylesheet" href="css/style.css?v=20261223-1">
 <style>
   /* 分析分頁自己的表格樣式（不動 css/style.css 既有的選擇器） */
   .ana-page h2 { margin-top: 28px; border-bottom: 1px solid var(--line); padding-bottom: 4px; font-size: 18px; }
@@ -103,6 +103,12 @@
   /* 相關矩陣下面「每個標的一句」 */
   .ana-page ul.plain-list { list-style: none; padding-left: 0; margin: 6px 0 14px; font-size: 12.5px; }
   .ana-page ul.plain-list li { padding: 5px 0; border-bottom: 1px dashed var(--line); }
+  /* 請 Claude 分析（AI1）：表單一行一項；報告是純文字排成小標與條列，寬度不要拉太長 */
+  .ana-page section#ask { scroll-margin-top: 96px; }
+  .ana-page #ask-form label { font-size: 13px; }
+  .ana-page #ask-form input[type=text], .ana-page #ask-form input[type=number] { width: 130px; }
+  .ana-page #ask-report { max-width: 720px; border-top: 1px solid var(--line); margin-top: 12px; }
+  .ana-page #ask-report-text p, .ana-page #ask-report-text li { font-size: 13.5px; line-height: 1.7; }
 </style>
 </head>
 <body class="ana-page">
@@ -137,6 +143,10 @@
     <h2>試算（A1-3）</h2>
     <p class="muted">臨時分析不在清單上的標的；結果只放在你的私人倉庫。這一段由分析頁的程式畫出「讀取」按鈕，要先在設定頁開啟雲端同步。</p>
   </section>
+  <section id="ask">
+    <h2>請 Claude 分析（AI1）</h2>
+    <p class="muted">選一個標的、選大腦，請 Claude 讀網站算好的數字與你私人倉庫裡的日誌，寫一份只列事實與要考慮的點的報告。這一段由 js/ask.js 畫出「讀取」按鈕，要先在設定頁開啟雲端同步。</p>
+  </section>
   <footer class="site-foot">
     <span>以上為量化整理，未經回測驗證，不構成投資建議。</span>
     <span>資料標籤：估算／單一來源／有對照／多來源一致；所有日期都是來源自己的時間戳。</span>
@@ -144,16 +154,18 @@
   </footer>
 </main>
 
-<script src="js/lock.js?v=20261222-1"></script>
-<script src="js/storage.js?v=20261222-1"></script>
-<script src="js/concentration.js?v=20261222-1"></script>
-<script src="js/indicators.js?v=20261222-1"></script>
-<script src="js/freshness.js?v=20261222-1"></script>
-<script src="js/plain.js?v=20261222-1"></script>
-<script src="js/glossary.js?v=20261222-1"></script>
-<script src="js/fxplan.js?v=20261222-1"></script>
-<script src="js/card-analysis.js?v=20261222-1"></script>
-<script src="js/analysis.js?v=20261222-1"></script>
+<script src="js/lock.js?v=20261223-1"></script>
+<script src="js/storage.js?v=20261223-1"></script>
+<script src="js/concentration.js?v=20261223-1"></script>
+<script src="js/indicators.js?v=20261223-1"></script>
+<script src="js/freshness.js?v=20261223-1"></script>
+<script src="js/plain.js?v=20261223-1"></script>
+<script src="js/glossary.js?v=20261223-1"></script>
+<script src="js/fxplan.js?v=20261223-1"></script>
+<script src="js/card-analysis.js?v=20261223-1"></script>
+<script src="js/analysis.js?v=20261223-1"></script>
+<script src="js/ask.js?v=20261223-1"></script>
 <script>AnalysisDebug.boot();</script>
+<script>AskClaude.boot();</script>
 </body>
 </html>
